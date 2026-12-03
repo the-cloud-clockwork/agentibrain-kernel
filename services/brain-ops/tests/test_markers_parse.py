@@ -45,6 +45,16 @@ def test_provenance_comment_parses_every_attribute() -> None:
     assert len(found[0].attrs) == 13
 
 
+def test_quoted_value_left_open_at_the_comment_closer_is_not_a_marker() -> None:
+    for text in (
+        '<!-- @x k="abc -->',
+        '<!-- @x k="abc -->\nbody line\n<!-- @/x -->\nnote\n"  -->',
+        '<!-- @x k="abc def -->\nbody line\nnote\n"  -->',
+        '<!-- @x k="a-->b" -->',
+    ):
+        assert markers.find_markers(text) == []
+
+
 def test_block_and_inline_markers_keep_their_shape() -> None:
     text = "\n".join(
         [

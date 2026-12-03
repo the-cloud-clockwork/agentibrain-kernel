@@ -33,12 +33,12 @@ from typing import Optional
 
 # Inline marker: <!-- @type key=value key="quoted value" -->
 INLINE_RE = re.compile(
-    r'<!--\s*@(\w+)((?:\s+\w+=(?:"[^"]*"|(?!")[^\s>]+))*)\s*-->',
+    r'<!--\s*@(\w+)((?:\s+\w+=(?:"(?:(?!-->)[^"])*"|(?!")[^\s>]+))*)\s*-->',
 )
 
 # Block marker: <!-- @type attrs --> content <!-- @/type -->
 BLOCK_RE = re.compile(
-    r'<!--\s*@(\w+)((?:\s+\w+=(?:"[^"]*"|(?!")[^\s>]+))*)\s*-->'
+    r'<!--\s*@(\w+)((?:\s+\w+=(?:"(?:(?!-->)[^"])*"|(?!")[^\s>]+))*)\s*-->'
     r"(.*?)"
     r"<!--\s*@/\1\s*-->",
     re.DOTALL,
