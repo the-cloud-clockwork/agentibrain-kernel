@@ -83,7 +83,7 @@ def test_a_step_line_reaches_the_cycle_output_while_the_step_runs(tmp_path: Path
     assert parent.returncode == 0
 
 
-def test_the_cycle_prints_each_line_when_it_is_printed(
+def test_the_cycle_error_line_reaches_stdout_without_a_flush(
     cycle_module: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.delenv("BRAIN_ID", raising=False)
