@@ -44,6 +44,7 @@ import brain_apply
 import brain_keeper
 import brain_tick_prompt
 import instance_scope
+import markers
 import net_wait
 import redact
 
@@ -422,7 +423,10 @@ def run_tick(
 
     # ── Phase 1: Deterministic ────────────────────────────────────
     t1 = time.time()
-    det_stats = brain_keeper.tick(vault_root, brain_feed_dir, dry_run=dry_run)
+    marker_cache: dict[str, list[markers.Marker]] = {}
+    det_stats = brain_keeper.tick(
+        vault_root, brain_feed_dir, dry_run=dry_run, marker_cache=marker_cache
+    )
     phase1_ms = int((time.time() - t1) * 1000)
     report["phases"]["deterministic"] = {
         "duration_ms": phase1_ms,
@@ -449,7 +453,9 @@ def run_tick(
 
     # ── Phase 2: Generate AI prompt ───────────────────────────────
     t2 = time.time()
-    prompt, _ = brain_tick_prompt.build_prompt(vault_root, brain_feed_dir)
+    prompt, _ = brain_tick_prompt.build_prompt(
+        vault_root, brain_feed_dir, stats=det_stats, marker_cache=marker_cache
+    )
     phase2_ms = int((time.time() - t2) * 1000)
     report["phases"]["prompt_gen"] = {"duration_ms": phase2_ms, "prompt_length": len(prompt)}
     print(f"Phase 2 (prompt gen): {phase2_ms}ms — {len(prompt)} chars", file=sys.stderr)

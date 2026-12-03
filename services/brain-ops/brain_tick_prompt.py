@@ -170,13 +170,21 @@ def _fit_budget(prompt: str, edge_map: str, arc_table: str) -> str:
     return prompt
 
 
-def build_prompt(vault_root: Path, brain_feed_dir: Path) -> tuple[str, dict]:
-    """Run deterministic tick, then build the AI reasoning prompt.
+def build_prompt(
+    vault_root: Path,
+    brain_feed_dir: Path,
+    stats: dict | None = None,
+    marker_cache: dict[str, list[markers.Marker]] | None = None,
+) -> tuple[str, dict]:
+    """Build the AI reasoning prompt from the vault.
+
+    Without `stats` it runs the deterministic tick first. Given the stats and the
+    marker cache of a tick that already ran, it reuses that tick's scan.
 
     Returns (prompt_text, stats_from_deterministic_tick).
     """
-    # 1. Run deterministic tick first
-    stats = brain_keeper.tick(vault_root, brain_feed_dir)
+    if stats is None:
+        stats = brain_keeper.tick(vault_root, brain_feed_dir)
 
     # 2. Collect all arc data for the prompt
     # Walk the full region tree so the prompt sees the same arc set the
@@ -221,7 +229,7 @@ def build_prompt(vault_root: Path, brain_feed_dir: Path) -> tuple[str, dict]:
                 continue
             seen_ids.add(arc_id)
             try:
-                arcs.append(markers.extract_all(md_file))
+                arcs.append(markers.extract_all(md_file, marker_cache))
             except Exception as e:
                 # Surface parse failures — parity with brain_keeper, otherwise
                 # a corrupt frontmatter at 270 files-per-scan disappears silently.
