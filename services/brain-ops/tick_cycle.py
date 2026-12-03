@@ -36,6 +36,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import wraps
 from pathlib import Path
+from typing import IO
 
 HERE = Path(__file__).resolve().parent
 MODES = ("vault", "workstation")
@@ -100,7 +101,7 @@ class Request:
 MAINTENANCE_RECEIPT: ContextVar[Path | None] = ContextVar("maintenance_receipt", default=None)
 
 
-def _run(argv: list[str], stdin=None, checkpoint: Path | None = None) -> Step:
+def _run(argv: list[str], stdin: IO[bytes] | None = None, checkpoint: Path | None = None) -> Step:
     command = [sys.executable, *argv]
     if checkpoint is not None:
         bootstrap = (
@@ -109,18 +110,21 @@ def _run(argv: list[str], stdin=None, checkpoint: Path | None = None) -> Step:
             "sys.exit(_checkpointed(sys.argv[2], sys.argv[3:]))"
         )
         command = [sys.executable, "-c", bootstrap, str(HERE), str(checkpoint), *argv]
-    proc = subprocess.run(
+    lines: list[str] = []
+    with subprocess.Popen(
         command,
         stdin=stdin,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         text=True,
-        check=False,
         pass_fds=WRITER_FDS.get(),
-    )
-    output = proc.stdout + proc.stderr
-    sys.stdout.write(output)
-    sys.stdout.flush()
-    return Step(proc.returncode == 0, output)
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},
+    ) as proc:
+        for line in proc.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            lines.append(line)
+    return Step(proc.returncode == 0, "".join(lines))
 
 
 def maintenance(vault: Path, flags: list[str], source: str) -> Step:
@@ -409,6 +413,7 @@ def scheduled(vault: Path, mode: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(line_buffering=True)
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cycle", choices=("drain", "scheduled"))
     ap.add_argument("--vault", required=True, type=Path)

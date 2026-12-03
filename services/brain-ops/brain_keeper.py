@@ -880,12 +880,18 @@ def drain_inbox(vault_root: Path, dry_run: bool = False) -> dict:
 
 
 def tick(
-    vault_root: Path, brain_feed_dir: Path, dry_run: bool = False, quick_refresh: bool = False
+    vault_root: Path,
+    brain_feed_dir: Path,
+    dry_run: bool = False,
+    quick_refresh: bool = False,
+    marker_cache: dict[str, list[markers.Marker]] | None = None,
 ) -> dict:
     """One maintenance tick. Pure deterministic. Returns stats.
 
     quick_refresh=True skips heat recomputation, promote/demote, and dashboards.
     Only scans arcs and regenerates brain-feed files. Target: <5ms.
+    marker_cache, when given, keeps the markers of every scanned body for later
+    scans in the same run.
     """
     now = datetime.now(timezone.utc)
     clusters_dir = vault_root / "clusters"
@@ -941,7 +947,7 @@ def tick(
                 continue
             seen_ids.add(arc_id)
             try:
-                doc = markers.extract_all(md_file)
+                doc = markers.extract_all(md_file, marker_cache)
                 arcs.append(doc)
             except Exception as e:
                 print(f"WARN: failed to parse {md_file}: {e}", file=sys.stderr)

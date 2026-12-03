@@ -24,7 +24,7 @@ Usage:
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Optional
 
@@ -323,19 +323,29 @@ def find_inject_blocks(text: str) -> list[Marker]:
     return find_markers(text, "inject")
 
 
-def extract_all(filepath: Path) -> DocumentMeta:
+def extract_all(
+    filepath: Path, marker_cache: dict[str, list[Marker]] | None = None
+) -> DocumentMeta:
     """Full extraction: frontmatter + all markers.
+
+    With `marker_cache`, a body parsed earlier in the same run returns copies of
+    its cached markers instead of being parsed again.
 
     Returns DocumentMeta with all parsed data.
     """
     text = filepath.read_text(encoding="utf-8")
     fm, body = parse_frontmatter(text)
-    markers = find_markers(body)
+    if marker_cache is None:
+        found = find_markers(body)
+    else:
+        if body not in marker_cache:
+            marker_cache[body] = find_markers(body)
+        found = [replace(marker, attrs=dict(marker.attrs)) for marker in marker_cache[body]]
     return DocumentMeta(
         path=filepath,
         frontmatter=fm,
         body=body,
-        markers=markers,
+        markers=found,
     )
 
 
