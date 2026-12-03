@@ -126,6 +126,35 @@ def test_a_prompt_from_the_first_tick_scan_parses_no_body_again(
     assert cached == fresh
 
 
+def test_a_body_changed_after_the_first_tick_is_parsed_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    vault, feed = _settled_vault(tmp_path)
+    cache: dict[str, list[markers.Marker]] = {}
+    counts = brain_keeper.tick(vault, feed, marker_cache=cache)
+    alpha = vault / "clusters/2026-10-09/arc-alpha.md"
+    alpha.write_text(alpha.read_text(encoding="utf-8").replace("heat: 2", "heat: 7"))
+    beta = vault / "clusters/2026-10-09/arc-beta.md"
+    beta.write_text(
+        beta.read_text(encoding="utf-8")
+        + "<!-- @lesson -->\nRead the phase lines while the run is live.\n<!-- @/lesson -->\n"
+    )
+    fresh, _ = brain_tick_prompt.build_prompt(vault, feed, stats=counts)
+    parses: list[str] = []
+    find_markers = markers.find_markers
+
+    def _counted(text: str, marker_type: str | None = None) -> list[markers.Marker]:
+        parses.append(text)
+        return find_markers(text, marker_type)
+
+    monkeypatch.setattr(markers, "find_markers", _counted)
+    cached, _ = brain_tick_prompt.build_prompt(vault, feed, stats=counts, marker_cache=cache)
+
+    assert len(parses) == 1
+    assert "Read the phase lines while the run is live." in parses[0]
+    assert cached == fresh
+
+
 def test_a_brain_tick_runs_one_keeper_tick_and_no_parse_after_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
