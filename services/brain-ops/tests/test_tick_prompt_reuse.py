@@ -132,13 +132,13 @@ def test_a_body_changed_after_the_first_tick_is_parsed_again(
     vault, feed = _settled_vault(tmp_path)
     cache: dict[str, list[markers.Marker]] = {}
     counts = brain_keeper.tick(vault, feed, marker_cache=cache)
-    alpha = vault / "clusters/2026-10-09/arc-alpha.md"
-    alpha.write_text(alpha.read_text(encoding="utf-8").replace("heat: 2", "heat: 7"))
-    beta = vault / "clusters/2026-10-09/arc-beta.md"
-    beta.write_text(
-        beta.read_text(encoding="utf-8")
-        + "<!-- @lesson -->\nRead the phase lines while the run is live.\n<!-- @/lesson -->\n"
-    )
+    for alpha in sorted(vault.rglob("arc-alpha.md")):
+        alpha.write_text(alpha.read_text(encoding="utf-8").replace("heat: 2", "heat: 7"))
+    for beta in sorted(vault.rglob("arc-beta.md")):
+        beta.write_text(
+            beta.read_text(encoding="utf-8")
+            + "<!-- @lesson -->\nRead the phase lines while the run is live.\n<!-- @/lesson -->\n"
+        )
     fresh, _ = brain_tick_prompt.build_prompt(vault, feed, stats=counts)
     parses: list[str] = []
     find_markers = markers.find_markers
