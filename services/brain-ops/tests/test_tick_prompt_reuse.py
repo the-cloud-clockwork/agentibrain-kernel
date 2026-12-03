@@ -7,6 +7,7 @@ from pathlib import Path
 import brain_keeper
 import brain_tick
 import brain_tick_prompt
+import markers
 import pytest
 
 CREATED = "2026-10-09T00:00:00+00:00"
@@ -76,3 +77,75 @@ def test_a_brain_tick_prompt_matches_a_standalone_prompt_on_a_settled_vault(
     standalone, _ = brain_tick_prompt.build_prompt(standalone_vault, standalone_feed)
 
     assert prompt == standalone
+
+
+def test_a_prompt_given_the_first_tick_counts_runs_no_second_tick(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    vault, feed = _settled_vault(tmp_path)
+    counts = brain_keeper.tick(vault, feed)
+
+    def _no_tick(*_args: object, **_kwargs: object) -> dict:
+        raise AssertionError("prompt building ran a second keeper tick")
+
+    monkeypatch.setattr(brain_keeper, "tick", _no_tick)
+    prompt, stats = brain_tick_prompt.build_prompt(vault, feed, stats=counts)
+
+    assert stats == counts
+    assert f"- {counts['arcs_scanned']} arcs scanned" in prompt
+
+
+def test_a_prompt_from_given_counts_matches_the_prompt_of_its_own_tick(tmp_path: Path) -> None:
+    vault, feed = _settled_vault(tmp_path)
+
+    own, counts = brain_tick_prompt.build_prompt(vault, feed)
+    reused, _ = brain_tick_prompt.build_prompt(vault, feed, stats=counts)
+
+    assert reused == own
+
+
+def test_a_prompt_from_the_first_tick_scan_parses_no_body_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    vault, feed = _settled_vault(tmp_path)
+    cache: dict[str, list[markers.Marker]] = {}
+    counts = brain_keeper.tick(vault, feed, marker_cache=cache)
+    fresh, _ = brain_tick_prompt.build_prompt(vault, feed, stats=counts)
+    parses: list[str] = []
+    find_markers = markers.find_markers
+
+    def _counted(text: str, marker_type: str | None = None) -> list[markers.Marker]:
+        parses.append(text)
+        return find_markers(text, marker_type)
+
+    monkeypatch.setattr(markers, "find_markers", _counted)
+    cached, _ = brain_tick_prompt.build_prompt(vault, feed, stats=counts, marker_cache=cache)
+
+    assert cache
+    assert parses == []
+    assert cached == fresh
+
+
+def test_a_brain_tick_runs_one_keeper_tick_and_no_parse_after_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    vault, feed = _settled_vault(tmp_path)
+    parses: list[str] = []
+    parses_after_tick: list[int] = []
+    tick = brain_keeper.tick
+    find_markers = markers.find_markers
+
+    def _counted_tick(*args: object, **kwargs: object) -> dict:
+        stats = tick(*args, **kwargs)
+        parses_after_tick.append(len(parses))
+        return stats
+
+    def _counted_parse(text: str, marker_type: str | None = None) -> list[markers.Marker]:
+        parses.append(text)
+        return find_markers(text, marker_type)
+
+    monkeypatch.setattr(brain_keeper, "tick", _counted_tick)
+    monkeypatch.setattr(markers, "find_markers", _counted_parse)
+    _brain_tick_prompt(monkeypatch, vault, feed)
+
+    assert parses_after_tick == [len(parses)]
