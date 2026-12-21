@@ -2,9 +2,27 @@ import argparse
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
+
+REPOSITORY = "agentibrain-kernel"
+RUNNER_GROUP = {
+    "name": "anton-oss",
+    "visibility": "selected",
+    "allows_public_repositories": True,
+    "restricted_to_workflows": False,
+    "selected_workflows": [],
+    "repositories": ["agentibrain-kernel", "agentihooks"],
+}
+WRITERS = ["nestorcolt"]
 
 
-def check(snapshot: dict) -> list[str]:
+def _admits(group: dict[str, Any]) -> bool:
+    return group.get("allows_public_repositories") is not False and (
+        group.get("visibility") == "all" or REPOSITORY in group.get("repositories", [])
+    )
+
+
+def check(snapshot: dict[str, Any]) -> list[str]:
     problems = []
     if snapshot.get("contributors", {}).get("approval_policy") != "all_external_contributors":
         problems.append("all external contributors must require approval")
@@ -13,6 +31,12 @@ def check(snapshot: dict) -> list[str]:
         problems.append("workflow tokens must be read only")
     if workflow.get("can_approve_pull_request_reviews") is not False:
         problems.append("workflow tokens must not approve reviews")
+    admitting = [group for group in snapshot.get("runner_groups") or [] if _admits(group)]
+    if admitting != [RUNNER_GROUP]:
+        problems.append("only the approved anton-oss runner group may admit this public repository")
+    writers = snapshot.get("writers")
+    if writers != WRITERS:
+        problems.append(f"repository writers {writers} differ from the approved writers {WRITERS}")
     required = {
         "dev-no-delete": (
             "refs/heads/dev",
@@ -82,27 +106,48 @@ def check(snapshot: dict) -> list[str]:
     return problems
 
 
-def read_repository(repository: str) -> dict:
-    def api(endpoint):
+def read_repository(repository: str) -> dict[str, Any]:
+    def gh(*arguments: str) -> Any:
         result = subprocess.run(
-            ["gh", "api", f"repos/{repository}/{endpoint}"],
+            ["gh", "api", *arguments],
             check=True,
             capture_output=True,
             text=True,
         )
         return json.loads(result.stdout)
 
-    inventory = subprocess.run(
-        ["gh", "api", "--paginate", "--slurp", f"repos/{repository}/rulesets?per_page=100"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    rules = [rule for page in json.loads(inventory.stdout) for rule in page]
+    def api(endpoint: str) -> Any:
+        return gh(f"repos/{repository}/{endpoint}")
+
+    def pages(endpoint: str) -> list[Any]:
+        return gh("--paginate", "--slurp", endpoint)
+
+    owner = repository.split("/")[0]
+    rules = [rule for page in pages(f"repos/{repository}/rulesets?per_page=100") for rule in page]
+    groups = []
+    for page in pages(f"orgs/{owner}/actions/runner-groups?per_page=100"):
+        for group in page["runner_groups"]:
+            entry = {key: group.get(key) for key in RUNNER_GROUP if key != "repositories"}
+            if group.get("visibility") == "selected":
+                members = pages(
+                    f"orgs/{owner}/actions/runner-groups/{group['id']}/repositories?per_page=100"
+                )
+                entry["repositories"] = sorted(
+                    repo["name"] for listing in members for repo in listing["repositories"]
+                )
+            groups.append(entry)
+    collaborators = pages(f"repos/{repository}/collaborators?affiliation=all&per_page=100")
     return {
         "contributors": api("actions/permissions/fork-pr-contributor-approval"),
         "workflow": api("actions/permissions/workflow"),
         "rulesets": [api(f"rulesets/{rule['id']}") for rule in rules],
+        "runner_groups": groups,
+        "writers": sorted(
+            user["login"]
+            for page in collaborators
+            for user in page
+            if user.get("permissions", {}).get("push")
+        ),
     }
 
 

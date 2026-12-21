@@ -10,6 +10,20 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Security
 
+- **Home lab runner consumers are discovered, not listed.** The runner policy tests
+  read every job in `.github/workflows`: each job naming a home lab label must be a
+  declared consumer on the protected actor selector, every other inline job runs on
+  its declared hosted label, no reusable workflow call receives a home lab label or
+  runs remote code, no consumer workflow listens to `pull_request_target`,
+  `workflow_run` or `workflow_call`, and no home lab checkout persists the job token
+  (`persist-credentials: false` on every checkout).
+- **The repository security audit reads runner group and writer drift.** Besides the
+  contributor approval policy, workflow token and rulesets, it now fails when any
+  runner group other than `anton-oss` admits this public repository, when `anton-oss`
+  leaves its approved shape (selected visibility, public access, unrestricted, the
+  kernel and agentihooks only), or when anyone other than `nestorcolt` can push. The
+  audit token requests organization self-hosted runner read; the dispatch plants
+  gain `approval-drift`, `writer-drift` and `runner-group-drift`.
 - **Embeddings refuses protected routes without accepted keys.** `AUTH_MODE=required`,
   the default and the Helm chart's setting, answers 503 on `/embed`, `/search`,
   `/prune`, `/by-key`, `/stats` and `/health/deep` while `API_KEYS` is absent, empty

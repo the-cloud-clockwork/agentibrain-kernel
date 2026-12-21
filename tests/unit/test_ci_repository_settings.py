@@ -37,6 +37,24 @@ def snapshot():
                 ],
             },
         ],
+        "runner_groups": [
+            {
+                "name": "Default",
+                "visibility": "all",
+                "allows_public_repositories": False,
+                "restricted_to_workflows": False,
+                "selected_workflows": [],
+            },
+            {
+                "name": "anton-oss",
+                "visibility": "selected",
+                "allows_public_repositories": True,
+                "restricted_to_workflows": False,
+                "selected_workflows": [],
+                "repositories": ["agentibrain-kernel", "agentihooks"],
+            },
+        ],
+        "writers": ["nestorcolt"],
     }
 
 
@@ -128,6 +146,115 @@ def test_dev_rule_parameters_drift_fails(snapshot, control, parameter, value):
 
 def test_missing_readback_fails():
     assert settings.check({})
+
+
+@pytest.mark.parametrize("key", ["runner_groups", "writers"])
+def test_missing_runner_group_or_writer_readback_fails(snapshot: dict, key: str) -> None:
+    snapshot.pop(key)
+    assert settings.check(snapshot)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "default_opened_to_public",
+        "extra_group_selects_kernel",
+        "group_visible_to_all",
+        "group_removed",
+        "group_restricted",
+        "repository_added",
+        "kernel_removed",
+    ],
+)
+def test_runner_group_drift_fails(snapshot: dict, change: str) -> None:
+    default, group = snapshot["runner_groups"]
+    if change == "default_opened_to_public":
+        default["allows_public_repositories"] = True
+    elif change == "extra_group_selects_kernel":
+        snapshot["runner_groups"].append({**group, "name": "anton-oss-batch"})
+    elif change == "group_visible_to_all":
+        group["visibility"] = "all"
+    elif change == "group_removed":
+        snapshot["runner_groups"].remove(group)
+    elif change == "group_restricted":
+        group["restricted_to_workflows"] = True
+    elif change == "repository_added":
+        group["repositories"].append("someone-else")
+    else:
+        group["repositories"].remove("agentibrain-kernel")
+    problems = settings.check(snapshot)
+    assert problems == ["only the approved anton-oss runner group may admit this public repository"]
+
+
+def test_runner_group_without_public_access_never_admits_the_kernel(snapshot: dict) -> None:
+    group = snapshot["runner_groups"][1]
+    snapshot["runner_groups"].append(
+        {**group, "name": "private-pool", "allows_public_repositories": False}
+    )
+    assert settings.check(snapshot) == []
+
+
+@pytest.mark.parametrize(
+    "writers", [["nestorcolt", "outside-writer"], [], ["outside-writer"], ["Nestorcolt"]]
+)
+def test_writer_drift_fails(snapshot: dict, writers: list[str]) -> None:
+    snapshot["writers"] = writers
+    problems = settings.check(snapshot)
+    assert len(problems) == 1 and "repository writers" in problems[0]
+
+
+def test_readback_collects_runner_groups_and_push_writers(
+    monkeypatch: pytest.MonkeyPatch, snapshot: dict
+) -> None:
+    owner = "the-cloud-clockwork"
+    repository = f"{owner}/agentibrain-kernel"
+    groups = [
+        {**group, "id": number, "default": number == 1, "inherited": False}
+        for number, group in enumerate(snapshot["runner_groups"], start=1)
+    ]
+    for group in groups:
+        group.pop("repositories", None)
+    responses = {
+        f"repos/{repository}/rulesets?per_page=100": [[]],
+        f"orgs/{owner}/actions/runner-groups?per_page=100": [
+            {"total_count": 2, "runner_groups": groups}
+        ],
+        f"orgs/{owner}/actions/runner-groups/2/repositories?per_page=100": [
+            {"repositories": [{"name": "agentihooks"}]},
+            {"repositories": [{"name": "agentibrain-kernel"}]},
+        ],
+        f"repos/{repository}/collaborators?affiliation=all&per_page=100": [
+            [
+                {"login": "nestorcolt", "permissions": {"push": True, "admin": True}},
+                {"login": "reader", "permissions": {"push": False, "pull": True}},
+            ]
+        ],
+        f"repos/{repository}/actions/permissions/fork-pr-contributor-approval": snapshot[
+            "contributors"
+        ],
+        f"repos/{repository}/actions/permissions/workflow": snapshot["workflow"],
+    }
+    calls = []
+
+    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, json.dumps(responses[command[-1]]), "")
+
+    monkeypatch.setattr(settings.subprocess, "run", run)
+    readback = settings.read_repository(repository)
+    assert readback["runner_groups"] == snapshot["runner_groups"]
+    assert readback["writers"] == ["nestorcolt"]
+    assert readback["contributors"] == {"approval_policy": "all_external_contributors"}
+    assert all(command[:2] == ["gh", "api"] for command in calls)
+    assert [command for command in calls if "--paginate" in command] == [
+        ["gh", "api", "--paginate", "--slurp", endpoint]
+        for endpoint in [
+            f"repos/{repository}/rulesets?per_page=100",
+            f"orgs/{owner}/actions/runner-groups?per_page=100",
+            f"orgs/{owner}/actions/runner-groups/2/repositories?per_page=100",
+            f"repos/{repository}/collaborators?affiliation=all&per_page=100",
+        ]
+    ]
 
 
 def test_owner_push_rule_is_an_explicit_operator_exception(snapshot):
