@@ -127,7 +127,11 @@ def read_repository(repository: str) -> dict[str, Any]:
     groups = []
     for page in pages(f"orgs/{owner}/actions/runner-groups?per_page=100"):
         for group in page["runner_groups"]:
-            entry = {key: group.get(key) for key in RUNNER_GROUP if key != "repositories"}
+            entry = {
+                key: (group.get(key, []) if key == "selected_workflows" else group.get(key))
+                for key in RUNNER_GROUP
+                if key != "repositories"
+            }
             if group.get("visibility") == "selected":
                 members = pages(
                     f"orgs/{owner}/actions/runner-groups/{group['id']}/repositories?per_page=100"
@@ -146,7 +150,7 @@ def read_repository(repository: str) -> dict[str, Any]:
             user["login"]
             for page in collaborators
             for user in page
-            if user.get("permissions", {}).get("push")
+            if user.get("permissions", {}).get("push", True)
         ),
     }
 

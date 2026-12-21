@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -99,6 +100,50 @@ def test_home_lab_checkouts_never_persist_the_job_token() -> None:
         and (step.get("with") or {}).get("persist-credentials") is not False
     ]
     assert persisted == []
+
+
+def test_synthetic_violations_are_caught_by_the_discovery_guards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "broken.yml").write_text(
+        yaml.safe_dump(
+            {
+                "on": {"pull_request": {}, "workflow_call": {}},
+                "jobs": {
+                    "call": {
+                        "uses": "org/repo/.github/workflows/x.yml@v1",
+                        "with": {"runner": "anton-oss"},
+                    },
+                    "build": {
+                        "runs-on": "anton-oss",
+                        "steps": [{"uses": "actions/checkout@v4"}],
+                    },
+                },
+            }
+        )
+    )
+    monkeypatch.setattr(sys.modules[__name__], "WORKFLOWS", tmp_path)
+
+    calls = [(file, name, job) for file, name, job in _jobs() if "uses" in job]
+    assert [(file, name) for file, name, job in calls if "anton" in json.dumps(job).lower()] == [
+        ("broken.yml", "call")
+    ]
+    assert [(file, name) for file, name, job in calls if not job["uses"].startswith("./")] == [
+        ("broken.yml", "call")
+    ]
+    assert {
+        file: sorted(_events(workflow) & PRIVILEGED_EVENTS)
+        for file, workflow in _workflows().items()
+        if _events(workflow) & PRIVILEGED_EVENTS
+    } == {"broken.yml": ["workflow_call"]}
+    assert [
+        (file, name, index)
+        for file, name, job in _jobs()
+        if _home_lab(job)
+        for index, step in enumerate(job.get("steps") or [])
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+        and (step.get("with") or {}).get("persist-credentials") is not False
+    ] == [("broken.yml", "build", 0)]
 
 
 @pytest.mark.parametrize(("workflow", "job", "pool"), HOME_LAB_CONSUMERS)

@@ -257,6 +257,88 @@ def test_readback_collects_runner_groups_and_push_writers(
     ]
 
 
+def test_readback_fails_closed_on_a_collaborator_without_permissions_data(
+    monkeypatch: pytest.MonkeyPatch, snapshot: dict
+) -> None:
+    owner = "the-cloud-clockwork"
+    repository = f"{owner}/agentibrain-kernel"
+    groups = [
+        {**group, "id": number, "default": number == 1, "inherited": False}
+        for number, group in enumerate(snapshot["runner_groups"], start=1)
+    ]
+    for group in groups:
+        group.pop("repositories", None)
+    responses = {
+        f"repos/{repository}/rulesets?per_page=100": [[]],
+        f"orgs/{owner}/actions/runner-groups?per_page=100": [
+            {"total_count": 2, "runner_groups": groups}
+        ],
+        f"orgs/{owner}/actions/runner-groups/2/repositories?per_page=100": [
+            {"repositories": [{"name": "agentihooks"}]},
+            {"repositories": [{"name": "agentibrain-kernel"}]},
+        ],
+        f"repos/{repository}/collaborators?affiliation=all&per_page=100": [
+            [
+                {"login": "nestorcolt", "permissions": {"push": True, "admin": True}},
+                {"login": "unseen-writer"},
+            ]
+        ],
+        f"repos/{repository}/actions/permissions/fork-pr-contributor-approval": snapshot[
+            "contributors"
+        ],
+        f"repos/{repository}/actions/permissions/workflow": snapshot["workflow"],
+    }
+
+    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(command, 0, json.dumps(responses[command[-1]]), "")
+
+    monkeypatch.setattr(settings.subprocess, "run", run)
+    readback = settings.read_repository(repository)
+    assert readback["writers"] == ["nestorcolt", "unseen-writer"]
+    assert settings.check(readback) == [
+        "repository writers ['nestorcolt', 'unseen-writer'] differ from the approved writers ['nestorcolt']"
+    ]
+
+
+def test_readback_defaults_a_missing_selected_workflows_field_to_empty(
+    monkeypatch: pytest.MonkeyPatch, snapshot: dict
+) -> None:
+    owner = "the-cloud-clockwork"
+    repository = f"{owner}/agentibrain-kernel"
+    groups = [
+        {**group, "id": number, "default": number == 1, "inherited": False}
+        for number, group in enumerate(snapshot["runner_groups"], start=1)
+    ]
+    for group in groups:
+        group.pop("repositories", None)
+        group.pop("selected_workflows", None)
+    responses = {
+        f"repos/{repository}/rulesets?per_page=100": [[]],
+        f"orgs/{owner}/actions/runner-groups?per_page=100": [
+            {"total_count": 2, "runner_groups": groups}
+        ],
+        f"orgs/{owner}/actions/runner-groups/2/repositories?per_page=100": [
+            {"repositories": [{"name": "agentihooks"}]},
+            {"repositories": [{"name": "agentibrain-kernel"}]},
+        ],
+        f"repos/{repository}/collaborators?affiliation=all&per_page=100": [
+            [{"login": "nestorcolt", "permissions": {"push": True, "admin": True}}]
+        ],
+        f"repos/{repository}/actions/permissions/fork-pr-contributor-approval": snapshot[
+            "contributors"
+        ],
+        f"repos/{repository}/actions/permissions/workflow": snapshot["workflow"],
+    }
+
+    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(command, 0, json.dumps(responses[command[-1]]), "")
+
+    monkeypatch.setattr(settings.subprocess, "run", run)
+    readback = settings.read_repository(repository)
+    assert readback["runner_groups"] == snapshot["runner_groups"]
+    assert settings.check(readback) == []
+
+
 def test_owner_push_rule_is_an_explicit_operator_exception(snapshot):
     snapshot["rulesets"].append({"name": "owner-and-apps-only-push", "enforcement": "disabled"})
     assert settings.check(snapshot) == []
