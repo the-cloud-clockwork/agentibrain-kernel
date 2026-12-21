@@ -32,6 +32,9 @@ permissions:
 jobs:
   validate:
     uses: the-cloud-clockwork/agentihooks/.github/workflows/protected-execution.yml@main
+    permissions:
+      contents: read
+      packages: write
     with:
       pool: light
       recipe: toolchain

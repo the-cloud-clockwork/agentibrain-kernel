@@ -28,6 +28,7 @@ EXECUTOR_SECRETS = {
     "TCC_CI_CLIENT_ID": "${{ secrets.TCC_CI_CLIENT_ID }}",
     "TCC_CI_APP_PRIVATE_KEY": "${{ secrets.TCC_CI_APP_PRIVATE_KEY }}",
 }
+EXECUTOR_GRANT = {"contents": "read", "packages": "write"}
 CLASS_POOLS = {"light", "standard", "batch", "queue"}
 PROTECTED_CALLERS = [
     ("ci.yml", "lint", "light", "toolchain"),
@@ -150,8 +151,9 @@ def test_protected_callers_pass_a_class_pool_and_the_app_secrets_but_never_a_run
     workflow, job, pool, recipe
 ):
     data = yaml.safe_load((WORKFLOWS / workflow).read_text())["jobs"][job]
-    assert set(data) == {"uses", "with", "secrets"}
+    assert set(data) == {"uses", "permissions", "with", "secrets"}
     assert data["uses"] == EXECUTOR
+    assert data["permissions"] == EXECUTOR_GRANT
     assert set(data["with"]) == {"pool", "recipe", "command"}
     assert (data["with"]["pool"], data["with"]["recipe"]) == (pool, recipe)
     assert pool in CLASS_POOLS
