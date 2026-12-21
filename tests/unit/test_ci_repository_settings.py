@@ -295,7 +295,11 @@ def test_readback_fails_closed_on_a_collaborator_without_permissions_data(
     monkeypatch.setattr(settings.subprocess, "run", run)
     readback = settings.read_repository(repository)
     assert readback["writers"] == ["nestorcolt", "unseen-writer"]
-    merged = {**snapshot, "runner_groups": readback["runner_groups"], "writers": readback["writers"]}
+    merged = {
+        **snapshot,
+        "runner_groups": readback["runner_groups"],
+        "writers": readback["writers"],
+    }
     assert settings.check(merged) == [
         "repository writers ['nestorcolt', 'unseen-writer'] differ from the approved writers ['nestorcolt']"
     ]
