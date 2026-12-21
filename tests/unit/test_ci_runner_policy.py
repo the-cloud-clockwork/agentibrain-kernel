@@ -31,8 +31,8 @@ EXECUTOR_SECRETS = {
 EXECUTOR_GRANT = {"contents": "read", "packages": "write"}
 CLASS_POOLS = {"light", "standard", "batch", "queue"}
 PROTECTED_CALLERS = [
-    ("ci.yml", "lint", "light", "toolchain"),
-    ("deploy-assets.yml", "validate", "light", "toolchain"),
+    ("ci.yml", "lint", "light", "command"),
+    ("deploy-assets.yml", "validate", "light", "command"),
 ]
 HOSTED_JOBS = [
     ("ci.yml", "macos-smoke", "macos-latest"),

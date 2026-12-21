@@ -20,10 +20,10 @@ jobs:
       packages: write
     with:
       pool: light
-      recipe: toolchain
+      recipe: command
       command: |
         set -u
-        python -m venv "$RUNNER_TEMP/runner-trust-venv"
+        python3 -m venv "$RUNNER_TEMP/runner-trust-venv"
         "$RUNNER_TEMP/runner-trust-venv/bin/python" -m pip install 'ruff>=0.5' 'PyYAML>=6.0'
         export PATH="$RUNNER_TEMP/runner-trust-venv/bin:$PATH"
         gate="$RUNNER_TEMP/runner-trust-gate"

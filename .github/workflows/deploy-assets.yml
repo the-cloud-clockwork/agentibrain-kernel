@@ -37,9 +37,17 @@ jobs:
       packages: write
     with:
       pool: light
-      recipe: toolchain
+      recipe: command
       command: |
         set -euo pipefail
+        helm_dir="$RUNNER_TEMP/helm"
+        mkdir -p "$helm_dir"
+        curl -fsSL https://get.helm.sh/helm-v3.16.2-linux-amd64.tar.gz -o "$helm_dir/helm.tgz"
+        curl -fsSL https://get.helm.sh/helm-v3.16.2-linux-amd64.tar.gz.sha256sum -o "$helm_dir/helm.sha256"
+        echo "$(cut -d' ' -f1 "$helm_dir/helm.sha256")  $helm_dir/helm.tgz" | sha256sum -c -
+        tar -xzf "$helm_dir/helm.tgz" -C "$helm_dir" linux-amd64/helm
+        export PATH="$helm_dir/linux-amd64:$PATH"
+        helm version --short
         fail=0
         for chart in helm/*/Chart.yaml; do
           dir=$(dirname "$chart")
