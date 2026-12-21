@@ -295,7 +295,8 @@ def test_readback_fails_closed_on_a_collaborator_without_permissions_data(
     monkeypatch.setattr(settings.subprocess, "run", run)
     readback = settings.read_repository(repository)
     assert readback["writers"] == ["nestorcolt", "unseen-writer"]
-    assert settings.check(readback) == [
+    merged = {**snapshot, "runner_groups": readback["runner_groups"], "writers": readback["writers"]}
+    assert settings.check(merged) == [
         "repository writers ['nestorcolt', 'unseen-writer'] differ from the approved writers ['nestorcolt']"
     ]
 
@@ -336,7 +337,8 @@ def test_readback_defaults_a_missing_selected_workflows_field_to_empty(
     monkeypatch.setattr(settings.subprocess, "run", run)
     readback = settings.read_repository(repository)
     assert readback["runner_groups"] == snapshot["runner_groups"]
-    assert settings.check(readback) == []
+    merged = {**snapshot, "runner_groups": readback["runner_groups"]}
+    assert settings.check(merged) == []
 
 
 def test_owner_push_rule_is_an_explicit_operator_exception(snapshot):
