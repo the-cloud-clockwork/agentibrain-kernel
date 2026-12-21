@@ -10,6 +10,23 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Security
 
+- **Lint and deploy asset validation run behind the protected agentihooks executor.**
+  `ci.yml` lint and `deploy-assets.yml` validate call
+  `the-cloud-clockwork/agentihooks/.github/workflows/protected-execution.yml@main` with
+  the `light` pool and the `command` recipe (the `toolchain` recipe starts a Buildx
+  builder, which the Docker-less light runners refuse). Its hosted admission job decides the
+  runner from event and API provenance: organization members and the organization Apps
+  run on the home lab, every other author and every fork on `ubuntu-latest`. The callers
+  name no runner label. `Gate — Required` and the repository security audit run on
+  `ubuntu-latest`, since neither runs repository code that needs the home lab. Lint now
+  checks the kernel callers against the executor contract on agentihooks `main`, the ref
+  they call. Chart validation downloads Helm v3.16.2, checks its published SHA-256 and
+  renders with it, as before. The callers grant `packages: write` because GitHub checks
+  every nested executor job's permissions at startup; each executed job still holds
+  `contents: read` only, and the registry job runs only for admitted identities.
+  `lint-test` and `docker-build` stay on the protected selector until the executor
+  carries their service containers, matrix Python and build cache. Tests evaluate every
+  remaining selector for fork and outsider contexts and require `ubuntu-latest`.
 - **Home lab runner consumers are cross-checked against discovery, not just listed.**
   The runner policy tests read every job in `.github/workflows` and compare it to the
   declared consumer list: each job naming a home lab label must be a declared consumer
