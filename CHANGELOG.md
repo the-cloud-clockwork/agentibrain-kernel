@@ -16,7 +16,8 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   the caller names; it takes the context and no secret. Their checks are now named
   `lint-test (3.12) / execute_job` and `build (mcp) / execute_job`; `Gate — Required`
   keeps its name. The `lint-test` Postgres has no password and listens on the job's
-  loopback only. The registry login still uses the job's own token.
+  loopback only. The registry login still uses the job's own token, on push only. The
+  executor stops either job at 120 minutes, where GitHub's default allowed 360.
 - **Lint tests who the executor admits to the home lab.** `tests/policy` feeds the pool
   of every kernel caller to the admission decision on agentihooks `main`: the operator
   and the organization Apps get the home lab label, and outsiders, forks, foreign Apps
@@ -32,9 +33,8 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   `ubuntu-latest`, since neither runs repository code that needs the home lab. Lint now
   checks the kernel callers against the executor contract on agentihooks `main`, the ref
   they call. Chart validation downloads Helm v3.16.2, checks its published SHA-256 and
-  renders with it, as before. The callers grant `packages: write` because GitHub checks
-  every nested executor job's permissions at startup; each executed job still holds
-  `contents: read` only, and the registry job runs only for admitted identities.
+  renders with it, as before. Both callers grant `packages: write`, but the
+  `command` recipe's job holds `contents: read` only.
 - **Home lab runner consumers are cross-checked against discovery, not just listed.**
   The runner policy tests read every job in `.github/workflows` and compare it to the
   declared lists: no job names a home lab label, every executor caller is declared,

@@ -16,9 +16,9 @@ runs:
         STORE: lint-test-postgres-${{ github.run_id }}-${{ github.run_attempt }}-${{ fromJSON(inputs.context).matrix.python-version }}
       run: |
         for _ in 1 2 3; do docker pull --quiet pgvector/pgvector:pg16 && break; sleep 10; done
-        docker run -d --rm --name "$STORE" -p 127.0.0.1:5432:5432 \
+        docker run -d --rm --name "$STORE" --network host \
           -e POSTGRES_USER=brain -e POSTGRES_DB=brain -e POSTGRES_HOST_AUTH_METHOD=trust \
-          pgvector/pgvector:pg16
+          pgvector/pgvector:pg16 -c listen_addresses=127.0.0.1
         for _ in $(seq 60); do
           if docker exec "$STORE" pg_isready -h 127.0.0.1 -U brain -d brain; then exit 0; fi
           sleep 2

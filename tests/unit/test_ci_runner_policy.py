@@ -125,21 +125,18 @@ def test_carried_jobs_take_only_the_context_and_drop_the_checkout_token() -> Non
             if str(step.get("uses", "")).startswith("actions/checkout@")
         ]
         assert [step["with"] for step in checkouts] == [{"persist-credentials": False}], name
-        assert "secrets." not in json.dumps(composite), name
+        assert re.findall(r"\$\{\{[^}]*\bsecrets\b", json.dumps(composite)) == [], name
 
 
 def test_the_test_database_has_no_password_and_listens_on_loopback_only() -> None:
     steps = _composites()["ci/lint-test"]["runs"]["steps"]
     start = next(step for step in steps if "docker run" in step.get("run", ""))["run"]
-    assert re.findall(r"-p (\S+)", start) == ["127.0.0.1:5432:5432"]
+    assert re.findall(r" (?:-p|-P|--publish)\b", start) == []
+    assert "--network host" in start
+    assert "pgvector/pgvector:pg16 -c listen_addresses=127.0.0.1\n" in start
     assert "POSTGRES_HOST_AUTH_METHOD=trust" in start
-    assert "PASSWORD" not in json.dumps(steps)
-    urls = {
-        value
-        for step in steps
-        for key, value in step.get("env", {}).items()
-        if key.endswith("_POSTGRES_URL")
-    }
+    assert "password" not in json.dumps(steps).lower()
+    urls = {value for step in steps for value in step.get("env", {}).values() if "://" in value}
     assert urls == {"postgresql://brain@127.0.0.1:5432/brain"}
     assert steps[-1]["if"] == "always()"
     assert steps[-1]["run"].startswith('docker rm -f "$STORE"')
