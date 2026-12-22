@@ -10,6 +10,13 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Security
 
+- **`lint-test` and `docker-build` run behind the protected executor.** Both call its
+  `job` recipe on the `standard` pool, so no kernel workflow names a home lab label.
+  Their steps live in `.github/jobs`, and `.github/actions/protected-job` runs the one
+  the caller names; it takes the context and no secret. Their checks are now named
+  `lint-test (3.12) / execute_job` and `build (mcp) / execute_job`; `Gate — Required`
+  keeps its name. The `lint-test` Postgres has no password and listens on the job's
+  loopback only. The registry login still uses the job's own token.
 - **Lint tests who the executor admits to the home lab.** `tests/policy` feeds the pool
   of every kernel caller to the admission decision on agentihooks `main`: the operator
   and the organization Apps get the home lab label, and outsiders, forks, foreign Apps
@@ -28,17 +35,13 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   renders with it, as before. The callers grant `packages: write` because GitHub checks
   every nested executor job's permissions at startup; each executed job still holds
   `contents: read` only, and the registry job runs only for admitted identities.
-  `lint-test` and `docker-build` stay on the protected selector until the executor
-  carries their service containers, matrix Python and build cache. Tests evaluate every
-  remaining selector for fork and outsider contexts and require `ubuntu-latest`.
 - **Home lab runner consumers are cross-checked against discovery, not just listed.**
   The runner policy tests read every job in `.github/workflows` and compare it to the
-  declared consumer list: each job naming a home lab label must be a declared consumer
-  on the protected actor selector, every other inline job runs on its declared hosted
-  label, no reusable workflow call receives a home lab label or runs remote code, no
-  consumer workflow listens to `pull_request_target`, `workflow_run` or
-  `workflow_call`, and no home lab checkout persists the job token
-  (`persist-credentials: false` on every home lab checkout).
+  declared lists: no job names a home lab label, every executor caller is declared,
+  every inline job runs on its declared hosted label, no reusable workflow call
+  receives a home lab label or runs foreign code, no caller workflow listens to
+  `pull_request_target`, `workflow_run` or `workflow_call`, and no carried checkout
+  persists the job token (`persist-credentials: false`).
 - **The repository security audit reads runner group and writer drift.** Besides the
   contributor approval policy, workflow token and rulesets, it now fails when any
   runner group other than `anton-oss` admits this public repository, when `anton-oss`

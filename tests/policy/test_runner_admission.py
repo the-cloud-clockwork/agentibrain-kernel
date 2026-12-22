@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -214,3 +215,24 @@ def test_an_executor_from_any_ref_but_main_is_refused(
 
 def test_the_kernel_calls_the_executor() -> None:
     assert _pools()
+
+
+def test_the_dispatcher_runs_the_steps_the_executor_generator_renders() -> None:
+    root = WORKFLOWS.parents[1]
+    program = (
+        "import json, sys; from pathlib import Path; "
+        "from scripts.ci_executor import OUTPUTS; "
+        "from scripts.ci_executor.carriers import discover, dispatcher; "
+        "print(json.dumps(dispatcher(discover(Path(sys.argv[1])), OUTPUTS)))"
+    )
+    rendered = subprocess.run(
+        [sys.executable, "-c", program, str(root)],
+        cwd=os.environ["RUNNER_TRUST_GATE"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    generated = json.loads(rendered.stdout)
+    written = yaml.safe_load((root / ".github/actions/protected-job/action.yml").read_text())
+    assert written["runs"] == generated["runs"]
+    assert generated["outputs"] == {}

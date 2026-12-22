@@ -42,9 +42,12 @@ def test_release_uses_scoped_app_credentials_without_personal_tokens():
     assert all(step["env"]["GH_TOKEN"] == token for step in api_steps)
 
     registry = yaml.safe_load((WORKFLOWS / "docker-build.yml").read_text())
-    build = registry["jobs"]["build"]
+    build = yaml.safe_load((WORKFLOWS.parent / "jobs/docker-build/build/action.yml").read_text())
     login = next(
-        step for step in build["steps"] if step.get("uses", "").startswith("docker/login-action@")
+        step
+        for step in build["runs"]["steps"]
+        if step.get("uses", "").startswith("docker/login-action@")
     )
-    assert login["with"]["password"] == "${{ secrets.GITHUB_TOKEN }}"
+    assert login["if"] == "github.event_name == 'push'"
+    assert login["with"]["password"] == "${{ github.token }}"
     assert registry["permissions"]["packages"] == "write"
