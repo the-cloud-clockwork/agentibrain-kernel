@@ -17,6 +17,7 @@ QUEUE = "github-merge-queue[bot]"
 SHA = "a" * 40
 BASE = "b" * 40
 LABELS = {"light": "anton-oss-light", "standard": "anton-oss"}
+QUEUE_LABELS = {"light": "anton-oss-light", "standard": "anton-oss-queue"}
 
 
 def _pull(author: str, head: str = REPOSITORY) -> dict[str, object]:
@@ -35,6 +36,7 @@ def _api(author: str) -> Callable[[str], tuple[int, object]]:
     answers: dict[str, tuple[int, object]] = {
         "orgs/the-cloud-clockwork/members/nestorcolt": (204, None),
         "users/tcc-main-ci%5Bbot%5D": (200, {"id": 339839781, "type": "Bot"}),
+        "users/agenticore-app%5Bbot%5D": (200, {"id": 265009420, "type": "Bot"}),
         f"repos/{REPOSITORY}/compare/{BASE}...{SHA}": (
             200,
             {"status": "ahead", "total_commits": 1, "commits": commits},
@@ -55,6 +57,7 @@ ADMITTED = {
         {"pull_request": _pull("tcc-main-ci[bot]")},
         "tcc-main-ci[bot]",
     ),
+    "second org App dispatch": ("workflow_dispatch", {}, "agenticore-app[bot]"),
     "member push": ("push", PUSHED, "nestorcolt"),
     "member dispatch": ("workflow_dispatch", {}, "nestorcolt"),
     "queued push of a member pull request": ("push", PUSHED, QUEUE),
@@ -91,7 +94,7 @@ REFUSED = {
 def _pools() -> list[tuple[str, str]]:
     return [
         (f"{path.name}/{name}", job["with"]["pool"])
-        for path in sorted(WORKFLOWS.glob("*.yml"))
+        for path in sorted(WORKFLOWS.glob("*.y*ml"))
         for name, job in yaml.safe_load(path.read_text())["jobs"].items()
         if job.get("uses") == f"{EXECUTOR}@main"
     ]
@@ -101,7 +104,7 @@ def _pools() -> list[tuple[str, str]]:
 def trust() -> ModuleType:
     gate = os.environ.get("RUNNER_TRUST_GATE")
     if not gate:
-        pytest.skip("RUNNER_TRUST_GATE names no agentihooks checkout")
+        pytest.fail("RUNNER_TRUST_GATE names no agentihooks checkout")
     spec = importlib.util.spec_from_file_location(
         "runner_trust", Path(gate) / "scripts/ci_runner_trust.py"
     )
@@ -120,6 +123,8 @@ def _runner(
     actor: str,
     author: str,
     triggering: str = "",
+    ref: str = "refs/heads/main",
+    api: Callable[[str], tuple[int, object]] | None = None,
 ) -> str:
     policy = Path(os.environ["RUNNER_TRUST_GATE"]) / ".github/workflows/trusted-actors.json"
     source = trust.Source(
@@ -130,10 +135,10 @@ def _runner(
         ref="refs/heads/dev",
         actor=actor,
         triggering_actor=triggering or actor,
-        workflow_ref=f"{EXECUTOR}@refs/heads/main",
+        workflow_ref=f"{EXECUTOR}@{ref}",
     )
     actors = trust.validate_actors(json.loads(policy.read_text()))
-    return trust.admit(source, pool, _api(author), actors).runner
+    return trust.admit(source, pool, api or _api(author), actors).runner
 
 
 @pytest.mark.parametrize(("job", "pool"), _pools())
@@ -159,7 +164,53 @@ def test_an_outsider_cannot_borrow_a_trusted_identity(
     pull = {"pull_request": _pull("nestorcolt")}
     runners = [
         _runner(trust, pool, "pull_request", pull, "nestorcolt", "nestorcolt", "outsider"),
+        _runner(trust, pool, "pull_request", pull, "outsider", "nestorcolt", "nestorcolt"),
         _runner(trust, pool, "push", PUSHED, QUEUE, "outsider"),
         _runner(trust, pool, "merge_group", GROUPED, QUEUE, "outsider"),
     ]
-    assert runners == ["ubuntu-latest"] * 3
+    assert runners == ["ubuntu-latest"] * 4
+
+
+@pytest.mark.parametrize(("job", "pool"), _pools())
+def test_a_queued_member_pull_request_reaches_the_home_lab(
+    trust: ModuleType, job: str, pool: str
+) -> None:
+    runner = _runner(trust, pool, "merge_group", GROUPED, QUEUE, "nestorcolt")
+    assert runner == QUEUE_LABELS[pool]
+
+
+@pytest.mark.parametrize(("job", "pool"), _pools())
+@pytest.mark.parametrize("identity", [{"id": 1, "type": "Bot"}, {"id": 339839781, "type": "User"}])
+def test_an_account_posing_as_an_org_app_is_refused(
+    trust: ModuleType, job: str, pool: str, identity: dict[str, object]
+) -> None:
+    runner = _runner(
+        trust,
+        pool,
+        "workflow_dispatch",
+        {},
+        "tcc-main-ci[bot]",
+        "nestorcolt",
+        api=lambda path: (200, identity),
+    )
+    assert runner == "ubuntu-latest"
+
+
+@pytest.mark.parametrize(("job", "pool"), _pools())
+def test_an_executor_from_any_ref_but_main_is_refused(
+    trust: ModuleType, job: str, pool: str
+) -> None:
+    runner = _runner(
+        trust,
+        pool,
+        "push",
+        PUSHED,
+        "nestorcolt",
+        "nestorcolt",
+        ref="refs/heads/feature",
+    )
+    assert runner == "ubuntu-latest"
+
+
+def test_the_kernel_calls_the_executor() -> None:
+    assert _pools()
