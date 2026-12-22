@@ -1,0 +1,26 @@
+name: Protected job
+description: Runs the one caller job composite the admitted context names.
+inputs:
+  context:
+    required: true
+runs:
+  using: composite
+  steps:
+  - name: Refuse a job no composite carries
+    if: ${{ !contains(fromJSON('["ci/lint-test","docker-build/build"]'), fromJSON(inputs.context).job) }}
+    shell: bash
+    env:
+      JOB: ${{ fromJSON(inputs.context).job }}
+    run: 'echo "::error::No protected job composite carries $JOB"
+
+      exit 1'
+  - id: job_ci_lint_test
+    if: ${{ fromJSON(inputs.context).job == 'ci/lint-test' }}
+    uses: ./source/.github/jobs/ci/lint-test
+    with:
+      context: ${{ inputs.context }}
+  - id: job_docker_build_build
+    if: ${{ fromJSON(inputs.context).job == 'docker-build/build' }}
+    uses: ./source/.github/jobs/docker-build/build
+    with:
+      context: ${{ inputs.context }}

@@ -1,5 +1,5 @@
-import ast
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -8,31 +8,21 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github/workflows"
-SELECTOR = (
-    "${{ (github.event_name != 'pull_request_target' && "
-    "(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && "
-    'contains(fromJSON(\'["nestorcolt","agenticore-app[bot]","tcc-main-ci[bot]"]\'), github.actor) && '
-    'contains(fromJSON(\'["nestorcolt","agenticore-app[bot]","tcc-main-ci[bot]"]\'), github.triggering_actor) || '
-    "(github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/dev') && "
-    "github.actor == 'github-merge-queue[bot]' && github.triggering_actor == 'github-merge-queue[bot]') && "
-    "'anton-oss' || 'ubuntu-latest' }}"
-)
-
-
-HOME_LAB_CONSUMERS = [
-    ("ci.yml", "lint-test", "anton-oss"),
-    ("docker-build.yml", "build", "anton-oss"),
-]
+CARRIED = ROOT / ".github/jobs"
+DISPATCHER = ROOT / ".github/actions/protected-job/action.yml"
 EXECUTOR = "the-cloud-clockwork/agentihooks/.github/workflows/protected-execution.yml@main"
 EXECUTOR_SECRETS = {
     "TCC_CI_CLIENT_ID": "${{ secrets.TCC_CI_CLIENT_ID }}",
     "TCC_CI_APP_PRIVATE_KEY": "${{ secrets.TCC_CI_APP_PRIVATE_KEY }}",
 }
-EXECUTOR_GRANT = {"contents": "read", "packages": "write"}
+READ = {"contents": "read"}
+PACKAGES = {"contents": "read", "packages": "write"}
 CLASS_POOLS = {"light", "standard", "batch", "queue"}
 PROTECTED_CALLERS = [
-    ("ci.yml", "lint", "light", "command"),
-    ("deploy-assets.yml", "validate", "light", "command"),
+    ("ci.yml", "lint", "light", "command", PACKAGES),
+    ("ci.yml", "lint-test", "standard", "job", READ),
+    ("deploy-assets.yml", "validate", "light", "command", PACKAGES),
+    ("docker-build.yml", "build", "standard", "job", PACKAGES),
 ]
 HOSTED_JOBS = [
     ("ci.yml", "macos-smoke", "macos-latest"),
@@ -66,69 +56,11 @@ def _home_lab(job: dict) -> bool:
     return "uses" not in job and "anton" in json.dumps(job.get("runs-on", "")).lower()
 
 
-def _evaluate(node: ast.expr, github: dict) -> object:
-    if isinstance(node, ast.Constant):
-        return node.value
-    if isinstance(node, ast.Name) and node.id == "github":
-        return github
-    if isinstance(node, ast.Attribute):
-        parent = _evaluate(node.value, github)
-        return parent.get(node.attr) if isinstance(parent, dict) else None
-    if isinstance(node, ast.BoolOp):
-        result = None
-        for operand in node.values:
-            result = _evaluate(operand, github)
-            if isinstance(node.op, ast.And) != bool(result):
-                return result
-        return result
-    if isinstance(node, ast.Compare) and len(node.ops) == 1:
-        left = _evaluate(node.left, github)
-        right = _evaluate(node.comparators[0], github)
-        return left == right if isinstance(node.ops[0], ast.Eq) else left != right
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-        arguments = [_evaluate(argument, github) for argument in node.args]
-        if node.func.id == "fromJSON":
-            return json.loads(arguments[0])
-        if node.func.id == "contains":
-            return arguments[1] in arguments[0]
-    raise ValueError(f"unsupported expression {ast.dump(node)}")
-
-
-def _runner(expression: str, github: dict) -> object:
-    body = expression.removeprefix("${{").removesuffix("}}")
-    body = body.replace("&&", " and ").replace("||", " or ")
-    return _evaluate(ast.parse(body.strip(), mode="eval").body, github)
-
-
-def _github(event: str, actor: str, head: str = "", ref: str = "refs/heads/dev") -> dict:
-    repository = "the-cloud-clockwork/agentibrain-kernel"
-    payload = {"pull_request": {"head": {"repo": {"full_name": head or repository}}}}
+def _composites() -> dict[str, dict]:
     return {
-        "event_name": event,
-        "event": payload if event.startswith("pull_request") else {},
-        "repository": repository,
-        "actor": actor,
-        "triggering_actor": actor,
-        "ref": ref,
+        path.parent.relative_to(CARRIED).as_posix(): yaml.safe_load(path.read_text())
+        for path in sorted(CARRIED.glob("*/*/action.yml"))
     }
-
-
-OUTSIDE_CONTEXTS = [
-    _github("pull_request", "outsider", "outsider/agentibrain-kernel", "refs/pull/1/merge"),
-    _github("pull_request", "nestorcolt", "nestorcolt/agentibrain-kernel", "refs/pull/1/merge"),
-    _github("pull_request", "outsider", ref="refs/pull/1/merge"),
-    _github("pull_request_target", "nestorcolt", ref="refs/heads/dev"),
-    _github("merge_group", "outsider", ref="refs/heads/gh-readonly-queue/dev/pr-1"),
-    _github("push", "github-merge-queue[bot]", ref="refs/heads/feature"),
-    _github("workflow_dispatch", "outsider"),
-]
-TRUSTED_CONTEXTS = [
-    _github("pull_request", "nestorcolt", ref="refs/pull/1/merge"),
-    _github("pull_request", "tcc-main-ci[bot]", ref="refs/pull/1/merge"),
-    _github("merge_group", "github-merge-queue[bot]", ref="refs/heads/gh-readonly-queue/dev/pr-1"),
-    _github("push", "github-merge-queue[bot]"),
-    _github("push", "nestorcolt"),
-]
 
 
 def _events(workflow: dict) -> set[str]:
@@ -136,24 +68,23 @@ def _events(workflow: dict) -> set[str]:
     return {trigger} if isinstance(trigger, str) else set(trigger)
 
 
-def test_every_home_lab_consumer_is_discovered_from_the_workflow_folder() -> None:
-    discovered = {(file, name) for file, name, job in _jobs() if _home_lab(job)}
-    assert discovered == {(file, name) for file, name, _ in HOME_LAB_CONSUMERS}
+def test_no_job_names_a_home_lab_label() -> None:
+    assert [(file, name) for file, name, job in _jobs() if _home_lab(job)] == []
 
 
 def test_every_protected_caller_is_discovered_from_the_workflow_folder() -> None:
     discovered = {(file, name) for file, name, job in _jobs() if job.get("uses") == EXECUTOR}
-    assert discovered == {(file, name) for file, name, _, _ in PROTECTED_CALLERS}
+    assert discovered == {(file, name) for file, name, *_ in PROTECTED_CALLERS}
 
 
-@pytest.mark.parametrize(("workflow", "job", "pool", "recipe"), PROTECTED_CALLERS)
+@pytest.mark.parametrize(("workflow", "job", "pool", "recipe", "grant"), PROTECTED_CALLERS)
 def test_protected_callers_pass_a_class_pool_and_the_app_secrets_but_never_a_runner(
-    workflow, job, pool, recipe
-):
-    data = yaml.safe_load((WORKFLOWS / workflow).read_text())["jobs"][job]
-    assert set(data) == {"uses", "permissions", "with", "secrets"}
-    assert data["uses"] == EXECUTOR
-    assert data["permissions"] == EXECUTOR_GRANT
+    workflow: str, job: str, pool: str, recipe: str, grant: dict[str, str]
+) -> None:
+    document = _workflows()[workflow]
+    data = document["jobs"][job]
+    assert set(data) - {"permissions", "strategy"} == {"uses", "with", "secrets"}
+    assert data.get("permissions", document["permissions"]) == grant
     assert set(data["with"]) == {"pool", "recipe", "command"}
     assert (data["with"]["pool"], data["with"]["recipe"]) == (pool, recipe)
     assert pool in CLASS_POOLS
@@ -161,15 +92,54 @@ def test_protected_callers_pass_a_class_pool_and_the_app_secrets_but_never_a_run
     assert "anton" not in json.dumps(data).lower()
 
 
-@pytest.mark.parametrize(("workflow", "job", "pool"), HOME_LAB_CONSUMERS)
-def test_forks_and_outsiders_never_get_a_self_hosted_label(workflow, job, pool):
-    runner = yaml.safe_load((WORKFLOWS / workflow).read_text())["jobs"][job]["runs-on"]
-    assert [_runner(runner, context) for context in OUTSIDE_CONTEXTS] == ["ubuntu-latest"] * len(
-        OUTSIDE_CONTEXTS
-    )
-    assert [_runner(runner, context) for context in TRUSTED_CONTEXTS] == [pool] * len(
-        TRUSTED_CONTEXTS
-    )
+def test_every_carried_job_has_one_caller_and_one_composite() -> None:
+    called = {}
+    for file, name, job in _jobs():
+        if job.get("uses") == EXECUTOR and job["with"]["recipe"] == "job":
+            context = json.loads(re.sub(r"\$\{\{.*?\}\}", "null", job["with"]["command"]))
+            called[context["job"]] = (f"{Path(file).stem}/{name}", "matrix" in context)
+    assert called == {name: (name, True) for name in _composites()}
+
+
+def test_the_dispatcher_takes_only_the_context_and_names_no_secret() -> None:
+    text = DISPATCHER.read_text()
+    document = yaml.safe_load(text)
+    assert document["inputs"] == {"context": {"required": True}}
+    assert set(document) == {"name", "description", "inputs", "runs"}
+    assert re.findall(r"secrets|github\.token|[A-Z]+(?:_[A-Z]+)+", text) == []
+    refusal, *steps = document["runs"]["steps"]
+    assert json.dumps(sorted(_composites()), separators=(",", ":")) in refusal["if"]
+    assert refusal["run"].endswith("exit 1")
+    assert [step["uses"] for step in steps] == [
+        f"./source/.github/jobs/{name}" for name in sorted(_composites())
+    ]
+    assert all(step["with"] == {"context": "${{ inputs.context }}"} for step in steps)
+
+
+def test_carried_jobs_take_only_the_context_and_drop_the_checkout_token() -> None:
+    for name, composite in _composites().items():
+        assert composite["inputs"] == {"context": {"required": True}}, name
+        checkouts = [
+            step
+            for step in composite["runs"]["steps"]
+            if str(step.get("uses", "")).startswith("actions/checkout@")
+        ]
+        assert [step["with"] for step in checkouts] == [{"persist-credentials": False}], name
+        assert re.findall(r"\$\{\{[^}]*\bsecrets\b", json.dumps(composite)) == [], name
+
+
+def test_the_test_database_has_no_password_and_listens_on_loopback_only() -> None:
+    steps = _composites()["ci/lint-test"]["runs"]["steps"]
+    start = next(step for step in steps if "docker run" in step.get("run", ""))["run"]
+    assert re.findall(r" (?:-p|-P|--publish)\b", start) == []
+    assert "--network host" in start
+    assert "pgvector/pgvector:pg16 -c listen_addresses=127.0.0.1\n" in start
+    assert "POSTGRES_HOST_AUTH_METHOD=trust" in start
+    assert "password" not in json.dumps(steps).lower()
+    urls = {value for step in steps for value in step.get("env", {}).values() if "://" in value}
+    assert urls == {"postgresql://brain@127.0.0.1:5432/brain"}
+    assert steps[-1]["if"] == "always()"
+    assert steps[-1]["run"].startswith('docker rm -f "$STORE"')
 
 
 def test_lint_runs_the_admission_policy_tests_against_the_installed_gate() -> None:
@@ -199,27 +169,13 @@ def test_no_reusable_workflow_call_receives_a_home_lab_label_or_runs_foreign_cod
     ] == []
 
 
-def test_no_workflow_with_a_home_lab_consumer_takes_a_privileged_or_foreign_trigger() -> None:
-    consumers = {file for file, _, _ in HOME_LAB_CONSUMERS} | {
-        file for file, _, _, _ in PROTECTED_CALLERS
-    }
+def test_no_workflow_with_a_protected_caller_takes_a_privileged_or_foreign_trigger() -> None:
+    consumers = {file for file, *_ in PROTECTED_CALLERS}
     assert {
         file: sorted(_events(workflow) & PRIVILEGED_EVENTS)
         for file, workflow in _workflows().items()
         if file in consumers and _events(workflow) & PRIVILEGED_EVENTS
     } == {}
-
-
-def test_home_lab_checkouts_never_persist_the_job_token() -> None:
-    persisted = [
-        (file, name, index)
-        for file, name, job in _jobs()
-        if _home_lab(job)
-        for index, step in enumerate(job.get("steps") or [])
-        if str(step.get("uses", "")).startswith("actions/checkout@")
-        and (step.get("with") or {}).get("persist-credentials") is not False
-    ]
-    assert persisted == []
 
 
 def test_synthetic_violations_are_caught_by_the_discovery_guards(
@@ -253,28 +209,14 @@ def test_synthetic_violations_are_caught_by_the_discovery_guards(
         for file, name, job in calls
         if not job["uses"].startswith("./") and job["uses"] != EXECUTOR
     ] == [("broken.yml", "call")]
-    unguarded = yaml.safe_load((tmp_path / "broken.yml").read_text())["jobs"]["build"]["runs-on"]
-    assert _runner(f"${{{{ '{unguarded}' }}}}", OUTSIDE_CONTEXTS[0]) == "anton-oss"
-    assert _runner(SELECTOR, OUTSIDE_CONTEXTS[0]) == "ubuntu-latest"
+    assert [(file, name) for file, name, job in _jobs() if _home_lab(job)] == [
+        ("broken.yml", "build")
+    ]
     assert {
         file: sorted(_events(workflow) & PRIVILEGED_EVENTS)
         for file, workflow in _workflows().items()
         if _events(workflow) & PRIVILEGED_EVENTS
     } == {"broken.yml": ["workflow_call"]}
-    assert [
-        (file, name, index)
-        for file, name, job in _jobs()
-        if _home_lab(job)
-        for index, step in enumerate(job.get("steps") or [])
-        if str(step.get("uses", "")).startswith("actions/checkout@")
-        and (step.get("with") or {}).get("persist-credentials") is not False
-    ] == [("broken.yml", "build", 0)]
-
-
-@pytest.mark.parametrize(("workflow", "job", "pool"), HOME_LAB_CONSUMERS)
-def test_linux_checks_use_the_protected_trusted_selector(workflow, job, pool):
-    data = yaml.safe_load((WORKFLOWS / workflow).read_text())
-    assert data["jobs"][job]["runs-on"] == SELECTOR.replace("'anton-oss'", f"'{pool}'")
 
 
 @pytest.mark.parametrize(("workflow", "job", "runner"), HOSTED_JOBS)

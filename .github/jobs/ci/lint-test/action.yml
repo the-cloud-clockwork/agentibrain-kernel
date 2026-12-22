@@ -1,0 +1,112 @@
+name: Carried job ci/lint-test
+description: The steps of ci.yml/lint-test that the protected executor runs from the admitted commit.
+inputs:
+  context:
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+
+    - name: Start Postgres on the job's loopback
+      shell: bash -e {0}
+      env:
+        STORE: lint-test-postgres-${{ github.run_id }}-${{ github.run_attempt }}-${{ fromJSON(inputs.context).matrix.python-version }}
+      run: |
+        for _ in 1 2 3; do docker pull --quiet pgvector/pgvector:pg16 && break; sleep 10; done
+        docker run -d --rm --name "$STORE" --network host \
+          -e POSTGRES_USER=brain -e POSTGRES_DB=brain -e POSTGRES_HOST_AUTH_METHOD=trust \
+          pgvector/pgvector:pg16 -c listen_addresses=127.0.0.1
+        for _ in $(seq 60); do
+          if docker exec "$STORE" pg_isready -h 127.0.0.1 -U brain -d brain; then exit 0; fi
+          sleep 2
+        done
+        docker logs "$STORE"
+        exit 1
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ fromJSON(inputs.context).matrix.python-version }}
+        cache: pip
+
+    - name: Install package (editable) + dev extras
+      shell: bash -e {0}
+      run: |
+        python -m venv "$RUNNER_TEMP/venv"
+        echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip
+        "$RUNNER_TEMP/venv/bin/python" -m pip install -e '.[dev]'
+
+    - name: Import smoke
+      shell: bash -e {0}
+      run: python -c "import agentibrain; print(agentibrain.__version__)"
+
+    - name: CLI smoke
+      shell: bash -e {0}
+      run: |
+        agentibrain --version
+        agentibrain version
+
+    - name: Pytest
+      shell: bash -e {0}
+      run: python -m pytest -q tests/unit
+
+    - name: Pytest (brain-ops service)
+      shell: bash -e {0}
+      run: python -m pytest -q services/brain-ops/tests
+
+    - uses: azure/setup-helm@v4
+
+    # Neither of these two ran in CI, so both suites had rotted unnoticed —
+    # the marker and ranking regressions this repo just fixed had no gate.
+    - name: Pytest (mcp service)
+      shell: bash -e {0}
+      run: |
+        pip install -r services/mcp/requirements.txt
+        python -m pytest -q services/mcp/tests
+
+    - name: Pytest (brain-api service)
+      shell: bash -e {0}
+      run: |
+        pip install -r services/brain-api/requirements.txt
+        python -m pytest -q services/brain-api/tests
+
+    - name: Pytest (embeddings service)
+      shell: bash -e {0}
+      env:
+        # Pure target_dim + /health/deep tests always run; the DB-backed
+        # reconcile tests use this DSN and skip if it is unreachable.
+        EMBED_TEST_POSTGRES_URL: postgresql://brain@127.0.0.1:5432/brain
+      run: |
+        pip install -r services/embeddings/requirements.txt
+        python -m pytest -q services/embeddings/tests
+
+    # Runs both brain-ops CronJob scripts as the chart renders them against
+    # live brain-api and embeddings processes on the pgvector service: a
+    # completed tick must serve text and semantic reads, an index failure
+    # must never complete. Needs the brain-api and embeddings requirements
+    # installed above and helm.
+    - name: Pytest (tick cycle end to end)
+      shell: bash -e {0}
+      env:
+        TICK_CYCLE_POSTGRES_URL: postgresql://brain@127.0.0.1:5432/brain
+      run: |
+        python -m pytest -q tests/test_tick_cycle*.py
+        python -m pytest -q -s tests/integration/project_scope
+
+    # Invalid escapes only surface on a FRESH compile, so bytecode caching
+    # hides them locally while the container warns on every pod start. This
+    # token-stream check is cache- and Python-version-independent.
+    - name: Invalid escape sequences (brain-ops)
+      shell: bash -e {0}
+      run: python services/brain-ops/check_escapes.py services/brain-ops
+
+    - name: Remove Postgres
+      if: always()
+      shell: bash -e {0}
+      env:
+        STORE: lint-test-postgres-${{ github.run_id }}-${{ github.run_attempt }}-${{ fromJSON(inputs.context).matrix.python-version }}
+      run: docker rm -f "$STORE" || true
