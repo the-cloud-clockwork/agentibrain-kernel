@@ -10,6 +10,10 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Security
 
+- **Lint tests who the executor admits to the home lab.** `tests/policy` feeds the pool
+  of every kernel caller to the admission decision on agentihooks `main`: the operator
+  and the organization Apps get the home lab label, and outsiders, forks, foreign Apps
+  and outsider work queued or rerun under a trusted name get `ubuntu-latest`.
 - **Lint and deploy asset validation run behind the protected agentihooks executor.**
   `ci.yml` lint and `deploy-assets.yml` validate call
   `the-cloud-clockwork/agentihooks/.github/workflows/protected-execution.yml@main` with

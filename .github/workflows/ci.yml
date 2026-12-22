@@ -24,7 +24,7 @@ jobs:
       command: |
         set -u
         python3 -m venv "$RUNNER_TEMP/runner-trust-venv"
-        "$RUNNER_TEMP/runner-trust-venv/bin/python" -m pip install 'ruff>=0.5' 'PyYAML>=6.0'
+        "$RUNNER_TEMP/runner-trust-venv/bin/python" -m pip install 'ruff>=0.5' 'PyYAML>=6.0' 'pytest>=8'
         export PATH="$RUNNER_TEMP/runner-trust-venv/bin:$PATH"
         gate="$RUNNER_TEMP/runner-trust-gate"
         git clone --quiet --depth 1 --branch main https://github.com/the-cloud-clockwork/agentihooks "$gate"
@@ -33,6 +33,7 @@ jobs:
         cp -R .github/workflows/. "$root/.github/workflows/"
         cp "$gate/.github/workflows/trusted-actors.json" "$gate/.github/workflows/protected-execution.yml" "$root/.github/workflows/"
         python -I "$gate/scripts/ci_runner_trust.py" --root "$root"
+        RUNNER_TRUST_GATE="$gate" python -m pytest -q --noconftest tests/policy
         python -m ruff check agentibrain tests scripts
         python -m ruff format --check agentibrain tests scripts
     secrets:

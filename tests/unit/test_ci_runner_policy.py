@@ -172,6 +172,14 @@ def test_forks_and_outsiders_never_get_a_self_hosted_label(workflow, job, pool):
     )
 
 
+def test_lint_runs_the_admission_policy_tests_against_the_installed_gate() -> None:
+    command = _workflows()["ci.yml"]["jobs"]["lint"]["with"]["command"]
+    assert (
+        'RUNNER_TRUST_GATE="$gate" python -m pytest -q --noconftest tests/policy'
+        in command.splitlines()
+    )
+
+
 def test_every_other_inline_job_runs_on_its_declared_hosted_label() -> None:
     hosted = {
         (file, name, job.get("runs-on"))
