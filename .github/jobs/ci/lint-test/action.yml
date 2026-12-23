@@ -109,9 +109,10 @@ runs:
       if: github.event_name == 'merge_group' && fromJSON(inputs.context).matrix.python-version == '3.12'
       shell: bash -e {0}
       env:
-        PROBE: https://raw.githubusercontent.com/the-cloud-clockwork/agentihooks/36ef2f56c523e24bcbc43f52e704a6530fc7bff8/scripts/ci_runner_reachability.py
+        PROBE_COMMIT: 36ef2f56c523e24bcbc43f52e704a6530fc7bff8
       run: |
-        curl -fsSL --retry 3 -o "$RUNNER_TEMP/reachability.py" "$PROBE"
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/reachability.py" \
+          "https://raw.githubusercontent.com/the-cloud-clockwork/agentihooks/$PROBE_COMMIT/scripts/ci_runner_reachability.py"
         python -I "$RUNNER_TEMP/reachability.py" --pool anton-oss-queue
         docker run --rm -i -e RUNNER_NAME -e RUNNER_ENVIRONMENT mirror.gcr.io/library/python:3.12.12-slim-bookworm \
           python - --pool anton-oss-queue < "$RUNNER_TEMP/reachability.py"
