@@ -36,6 +36,7 @@ jobs:
           repositories: ${{ github.event.repository.name }}
           permission-administration: read
           permission-organization-self-hosted-runners: read
+          permission-members: read
       - name: Read back repository security settings
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}

@@ -6,6 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/ci_repository_settings.py"
@@ -348,6 +349,20 @@ def test_readback_defaults_a_missing_selected_workflows_field_to_empty(
 def test_owner_push_rule_is_an_explicit_operator_exception(snapshot):
     snapshot["rulesets"].append({"name": "owner-and-apps-only-push", "enforcement": "disabled"})
     assert settings.check(snapshot) == []
+
+
+def test_the_audit_token_reads_settings_runner_groups_and_private_members_only() -> None:
+    workflow = yaml.safe_load((ROOT / ".github/workflows/runner-security.yml").read_text())
+    token = next(
+        step["with"]
+        for step in workflow["jobs"]["settings-audit"]["steps"]
+        if step.get("uses", "").startswith("actions/create-github-app-token@")
+    )
+    assert {key: value for key, value in token.items() if key.startswith("permission-")} == {
+        "permission-administration": "read",
+        "permission-organization-self-hosted-runners": "read",
+        "permission-members": "read",
+    }
 
 
 def test_cli_reports_all_drift_and_exits_red(snapshot, tmp_path):
