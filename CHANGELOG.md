@@ -10,9 +10,9 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Security
 
-- **A merge group proves its runner is refused by MinIO, swarm Redis and the hives.** The
-  `reachability` job runs the agentihooks probe on the `anton-oss-queue` set and from a
-  container on it, and fails when GitHub or an image registry does not answer.
+- **A merge group proves its runner is refused by MinIO, swarm Redis and the hives.**
+  `lint-test` on Python 3.12 runs the agentihooks reachability probe on the queue runner
+  and from a container on it, and fails when GitHub or an image registry does not answer.
 - **The repository security audit reads the repository writers again.** Its App token
   asks for organization members read, so an organization owner with a private membership
   counts as a writer. Without it the writer list came back empty and every audit failed.

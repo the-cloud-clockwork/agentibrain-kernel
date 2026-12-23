@@ -104,6 +104,18 @@ runs:
       shell: bash -e {0}
       run: python services/brain-ops/check_escapes.py services/brain-ops
 
+    # Admission gives the public queue set only to merge groups, so its reach is proven here.
+    - name: Prove the queue runner is refused by MinIO, swarm Redis and the hives
+      if: github.event_name == 'merge_group' && fromJSON(inputs.context).matrix.python-version == '3.12'
+      shell: bash -e {0}
+      env:
+        PROBE: https://raw.githubusercontent.com/the-cloud-clockwork/agentihooks/36ef2f56c523e24bcbc43f52e704a6530fc7bff8/scripts/ci_runner_reachability.py
+      run: |
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/reachability.py" "$PROBE"
+        python -I "$RUNNER_TEMP/reachability.py" --pool anton-oss-queue
+        docker run --rm -i -e RUNNER_NAME -e RUNNER_ENVIRONMENT mirror.gcr.io/library/python:3.12.12-slim-bookworm \
+          python - --pool anton-oss-queue < "$RUNNER_TEMP/reachability.py"
+
     - name: Remove Postgres
       if: always()
       shell: bash -e {0}

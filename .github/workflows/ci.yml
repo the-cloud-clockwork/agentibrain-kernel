@@ -54,18 +54,6 @@ jobs:
       TCC_CI_CLIENT_ID: ${{ secrets.TCC_CI_CLIENT_ID }}
       TCC_CI_APP_PRIVATE_KEY: ${{ secrets.TCC_CI_APP_PRIVATE_KEY }}
 
-  # Admission gives the queue set only to merge groups, so its reach is proven here.
-  reachability:
-    if: github.event_name == 'merge_group'
-    uses: the-cloud-clockwork/agentihooks/.github/workflows/protected-execution.yml@main
-    with:
-      pool: standard
-      recipe: job
-      command: '{"job": "ci/reachability", "minutes": 10, "pool": "anton-oss-queue"}'
-    secrets:
-      TCC_CI_CLIENT_ID: ${{ secrets.TCC_CI_CLIENT_ID }}
-      TCC_CI_APP_PRIVATE_KEY: ${{ secrets.TCC_CI_APP_PRIVATE_KEY }}
-
   macos-smoke:
     if: github.event_name == 'pull_request'
     runs-on: macos-latest
