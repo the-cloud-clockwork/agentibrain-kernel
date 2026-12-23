@@ -1,0 +1,29 @@
+name: Carried job ci/reachability
+description: The steps of ci.yml/reachability that the protected executor runs from the admitted commit.
+inputs:
+  context:
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: the-cloud-clockwork/agentihooks
+        ref: 36ef2f56c523e24bcbc43f52e704a6530fc7bff8
+        path: reachability
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Probe swarm Redis, MinIO and the hives from the runner
+      shell: bash -e {0}
+      env:
+        POOL: ${{ fromJSON(inputs.context).pool }}
+      run: python -I reachability/scripts/ci_runner_reachability.py --pool "$POOL"
+    - name: Probe the same endpoints from a container on the runner's Docker daemon
+      shell: bash -e {0}
+      env:
+        POOL: ${{ fromJSON(inputs.context).pool }}
+      run: |
+        docker run --rm -i -e RUNNER_NAME -e RUNNER_ENVIRONMENT mirror.gcr.io/library/python:3.12.12-slim-bookworm \
+          python - --pool "$POOL" < reachability/scripts/ci_runner_reachability.py
