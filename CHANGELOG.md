@@ -10,6 +10,9 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Security
 
+- **The repository security audit reads the repository writers again.** Its App token
+  asks for organization members read, so an organization owner with a private membership
+  counts as a writer. Without it the writer list came back empty and every audit failed.
 - **`lint-test` and `docker-build` run behind the protected executor.** Both call its
   `job` recipe on the `standard` pool, so no kernel workflow names a home lab label.
   Their steps live in `.github/jobs`, and `.github/actions/protected-job` runs the one
