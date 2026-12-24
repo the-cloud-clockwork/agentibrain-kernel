@@ -24,9 +24,8 @@ def requested(project: str) -> frozenset[str]:
 
 def _names(claim: str, project: str) -> bool:
     claim, project = claim.lower(), project.lower()
-    if "/" in claim:
-        return claim == project or project.endswith(f"/{claim}")
-    return claim == project or _slugify(claim) == _slugify(project.rsplit("/", 1)[-1])
+    folder = _slugify(project.rsplit("/", 1)[-1], max_len=80)
+    return claim in (project, folder) or project.endswith(f"/{claim}")
 
 
 def _claims(attrs: dict[str, Any]) -> set[str]:
@@ -42,7 +41,7 @@ def _file_claims(rel: str, text: str) -> set[str]:
 
 
 def visible_lines(rel: str, lines: list[str], projects: frozenset[str]) -> list[bool]:
-    """One flag per line. Fleet digests copy every project's text unnamed, so none of theirs show."""
+    """One flag per line; none for a fleet digest, which copies every project's text unnamed."""
     if PurePosixPath(rel).is_relative_to(BRAIN_FEED_DIR):
         return [False] * len(lines)
 

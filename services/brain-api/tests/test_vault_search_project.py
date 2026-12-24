@@ -144,6 +144,7 @@ def test_each_recorded_form_of_a_project_is_understood(vault: Path, search, clai
 def test_a_project_folder_names_its_project(vault: Path, search):
     own = _note(vault, "left/projects/my-repo/VISION.md")
     _note(vault, "left/projects/beta/VISION.md")
+    _note(vault, "left/note.md", "project: my_repo\n")
 
     assert _paths(search(project="github.com/org/my.repo")) == {own}
 
