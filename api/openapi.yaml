@@ -386,6 +386,50 @@ paths:
         "403":
           description: The project is outside the worker token's grant.
 
+  /vault/search:
+    get:
+      summary: Case insensitive word search across the vault's text files.
+      description: >
+        With project, text of any other project is left out before limit applies.
+        A log that holds entries of many projects is judged entry by entry. Text
+        that names no project is returned, and the fleet digests under
+        brain-feed, which copy every project's text without naming it, are not.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: prefix
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
+        - name: context_lines
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, maximum: 10, default: 2 }
+        - name: project
+          in: query
+          required: false
+          description: One canonical project id, or several separated by commas.
+          schema: { type: string, maxLength: 512 }
+      responses:
+        "200":
+          description: Files with their matching lines, best match first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  query: { type: string }
+                  count: { type: integer }
+                  results:
+                    type: array
+                    items: { type: object }
+
   /denials:
     get:
       summary: Cross scope query denials, served to router tokens only.
