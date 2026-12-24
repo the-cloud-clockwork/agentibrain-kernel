@@ -33,18 +33,12 @@ HTML comments auto-captured for flow insights; `brain_ingest` for documents.
 psycopg2 connections are not thread-safe — use ThreadedConnectionPool.
 <!-- @/lesson -->
 
-<!-- @decision date=2026-07-21 -->
-Fight/flight stays an operator call. The brain raises a banner; agents never auto-halt.
-<!-- @/decision -->
-
-<!-- @milestone status=done scope=brain -->
-Signal tombstones shipped — resolved signals clear on the next pass.
-<!-- @/milestone -->
-
 <!-- @signal severity=warning source=deploy -->
 publisher-0 restarted 3 times in 10 minutes after the image bump.
 <!-- @/signal -->
 ```
+
+Same form for `@decision date=YYYY-MM-DD` and `@milestone status=done scope=<area>`.
 
 `@lesson`=nontrivial fix/pattern. `@decision`=architectural choice+trade-off, never relitigated. `@milestone`=complete validated work, not a commit. `@signal` severities `nuclear`·`critical`·`warning`·`info`·`resolved`; credential exposed → `nuclear`,`source=security`,immediately.
 
@@ -52,7 +46,7 @@ One insight per marker, five per session maximum.
 
 ## Session Context and Channels
 
-At session start the adapter publishes the feed as `BROADCAST` blocks (hot arcs = recent or often referenced past work, lessons, intent, signals). No `BROADCAST` ≠ unsubscribed — feed may be empty/disabled; check `brain_status`.
+The adapter publishes the feed as `BROADCAST` blocks (hot arcs, lessons, intent, signals); no block ≠ unsubscribed: check `brain_status`.
 
 Subscribed `brain` (state)/`amygdala` (emergencies); `channel_publish` rare, live-coord only — else markers/`brain_ingest`.
 
