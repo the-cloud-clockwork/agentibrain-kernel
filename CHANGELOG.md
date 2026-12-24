@@ -10,6 +10,7 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Changed
 
+- **The brain overlay shows two marker examples and names the other two kinds in one line**, 3,040 to about 2,500 characters; every tool, env var, attribute and severity stays.
 - **The `brain-memory` skill description is one sentence plus its trigger phrases**, 569 to 236 characters, so the skills list every session loads costs less.
 - **The brain overlay `CLAUDE.md` is condensed to pseudocode dense rules.** Every tool, env var, marker kind and hard rule stays; the rationale goes. Its always loaded text drops from 6.7k to 3.0k characters.
 
