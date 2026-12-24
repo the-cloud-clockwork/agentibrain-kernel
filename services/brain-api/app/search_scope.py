@@ -8,7 +8,6 @@ no project claims is visible to every project.
 from __future__ import annotations
 
 import re
-from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -24,7 +23,6 @@ def requested(project: str) -> frozenset[str]:
     return frozenset(_listed(project))
 
 
-@lru_cache(maxsize=4096)
 def _names(claim: str, project: str) -> bool:
     claim, project = claim.lower(), project.lower()
     folder = _slugify(project.rsplit("/", 1)[-1], max_len=80)

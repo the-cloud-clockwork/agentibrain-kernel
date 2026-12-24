@@ -12,12 +12,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 Search = Callable[..., list[dict[str, Any]]]
 
 
 @pytest.fixture()
-def search(vault: Path, client, monkeypatch: pytest.MonkeyPatch) -> Search:
+def search(vault: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Search:
     from app import vault_reader
 
     monkeypatch.setattr(vault_reader, "VAULT_ROOT", vault.resolve())
@@ -57,7 +58,9 @@ def _paths(results: list[dict[str, Any]]) -> list[str]:
     return [row["path"] for row in results]
 
 
-def test_a_second_search_opens_no_unchanged_file(vault: Path, search: Search, opened: list[str]):
+def test_a_second_search_opens_no_unchanged_file(
+    vault: Path, search: Search, opened: list[str]
+) -> None:
     _note(vault, "left/one.md", "quokka\n")
     _note(vault, "left/two.md", "wombat\n")
     first = search("quokka")
@@ -68,7 +71,7 @@ def test_a_second_search_opens_no_unchanged_file(vault: Path, search: Search, op
     assert opened == []
 
 
-def test_only_the_edited_file_is_read_again(vault: Path, search: Search, opened: list[str]):
+def test_only_the_edited_file_is_read_again(vault: Path, search: Search, opened: list[str]) -> None:
     edited = _note(vault, "left/one.md", "quokka\n")
     _note(vault, "left/two.md", "quokka\n")
     search("quokka")
@@ -81,9 +84,8 @@ def test_only_the_edited_file_is_read_again(vault: Path, search: Search, opened:
 
 def test_startup_reads_the_vault_before_the_first_search(
     vault: Path, search: Search, opened: list[str]
-):
+) -> None:
     from app.main import app
-    from fastapi.testclient import TestClient
 
     _note(vault, "left/one.md", "quokka\n")
     with TestClient(app):
@@ -96,7 +98,9 @@ def test_startup_reads_the_vault_before_the_first_search(
         assert opened == []
 
 
-def test_an_edited_an_added_and_a_removed_file_show_in_the_next_search(vault: Path, search: Search):
+def test_an_edited_an_added_and_a_removed_file_show_in_the_next_search(
+    vault: Path, search: Search
+) -> None:
     edited = _note(vault, "left/edited.md", "nothing\n")
     removed = _note(vault, "left/removed.md", "quokka\n")
     assert _paths(search("quokka")) == [removed]
@@ -108,7 +112,7 @@ def test_an_edited_an_added_and_a_removed_file_show_in_the_next_search(vault: Pa
     assert _paths(search("quokka")) == [added, edited]
 
 
-def test_a_search_below_a_folder_keeps_the_rest_of_the_vault(vault: Path, search: Search):
+def test_a_search_below_a_folder_keeps_the_rest_of_the_vault(vault: Path, search: Search) -> None:
     left = _note(vault, "left/one.md", "quokka\n")
     right = _note(vault, "right/one.md", "quokka\n")
 
@@ -118,7 +122,9 @@ def test_a_search_below_a_folder_keeps_the_rest_of_the_vault(vault: Path, search
     assert _paths(search("quokka")) == [left, right]
 
 
-def test_the_best_match_comes_first_and_equal_scores_go_by_path(vault: Path, search: Search):
+def test_the_best_match_comes_first_and_equal_scores_go_by_path(
+    vault: Path, search: Search
+) -> None:
     _note(vault, "left/b.md", "wombat\n")
     _note(vault, "left/a.md", "wombat\n")
     _note(vault, "left/both.md", "quokka\nwombat\n")
@@ -142,7 +148,7 @@ def test_the_best_match_comes_first_and_equal_scores_go_by_path(vault: Path, sea
 
 def test_a_line_with_several_words_is_one_match_and_carries_its_context(
     vault: Path, search: Search
-):
+) -> None:
     _note(vault, "left/one.md", "first\nbefore\nquokka wombat quokka\nafter\nlast")
 
     [row] = search("quokka wombat", context_lines=1)
@@ -151,7 +157,9 @@ def test_a_line_with_several_words_is_one_match_and_carries_its_context(
     assert row["snippets"] == [{"line": 3, "snippet": "before\nquokka wombat quokka\nafter"}]
 
 
-def test_only_text_files_outside_the_skipped_folders_are_searched(vault: Path, search: Search):
+def test_only_text_files_outside_the_skipped_folders_are_searched(
+    vault: Path, search: Search
+) -> None:
     kept = [_note(vault, f"left/one{suffix}", "quokka\n") for suffix in (".MD", ".txt")]
     _note(vault, "left/one.json", "quokka\n")
     _note(vault, ".trash/one.md", "quokka\n")
@@ -161,11 +169,11 @@ def test_only_text_files_outside_the_skipped_folders_are_searched(vault: Path, s
 
 
 @pytest.mark.parametrize("word", ["—", "日本", "x—1", "café"])
-def test_a_word_outside_ascii_is_found(vault: Path, search: Search, word: str):
-    hit = _note(vault, "left/one.md", "first\nX—1 日本語 CAFÉ\n")
-    _note(vault, "left/two.md", "x-1 cafe\n")
+def test_a_word_outside_ascii_is_found(vault: Path, search: Search, word: str) -> None:
+    hit = _note(vault, "words/one.md", "first\nX—1 日本語 CAFÉ\n")
+    _note(vault, "words/two.md", "x-1 cafe\n")
 
-    [row] = search(word)
+    [row] = search(word, prefix="words")
 
     assert (row["path"], row["snippets"][0]["line"]) == (hit, 2)
 
@@ -173,7 +181,7 @@ def test_a_word_outside_ascii_is_found(vault: Path, search: Search, word: str):
 @pytest.mark.parametrize("word", [*"abcdefghijklmnopqrstuvwxyz", "é", "ß", "σ", "µ", "ı"])
 def test_a_letter_matches_every_character_its_ignorecase_pattern_matches(
     vault: Path, search: Search, word: str
-):
+) -> None:
     cased = [c for c in map(chr, range(sys.maxunicode + 1)) if {c.lower(), c.upper()} != {c}]
     _note(vault, "left/cased.md", "\n".join(cased))
     expected = [i for i, c in enumerate(cased, 1) if re.search(re.escape(word), c, re.IGNORECASE)]
