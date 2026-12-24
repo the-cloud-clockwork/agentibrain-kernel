@@ -142,6 +142,16 @@ def test_the_test_database_has_no_password_and_listens_on_loopback_only() -> Non
     assert steps[-1]["run"].startswith('docker rm -f "$STORE"')
 
 
+def test_a_merge_group_probes_the_queue_runner_and_a_container_on_it() -> None:
+    steps = _composites()["ci/lint-test"]["runs"]["steps"]
+    [probe] = [step for step in steps if "PROBE_COMMIT" in step.get("env", {})]
+    assert "github.event_name == 'merge_group'" in probe["if"]
+    assert re.fullmatch(r"[0-9a-f]{40}", probe["env"]["PROBE_COMMIT"])
+    assert probe["run"].count("--pool anton-oss-queue") == 2
+    assert "docker run --rm -i" in probe["run"]
+    assert "--network host" not in probe["run"]
+
+
 def test_lint_runs_the_admission_policy_tests_against_the_installed_gate() -> None:
     command = _workflows()["ci.yml"]["jobs"]["lint"]["with"]["command"]
     assert (
