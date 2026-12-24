@@ -17,6 +17,10 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Changed
 
+- **`GET /vault/search` no longer rereads the vault on every request.** The text of each file stays
+  in the service's memory, is loaded at startup and is read again only when the file changed. On a
+  vault of 3,069 files a search took 3 to 6 seconds. Results and their order are the same. An edit
+  another host makes over NFS can take up to a minute to show, the attribute cache of the mount.
 - **The brain overlay shows two marker examples and names the other two kinds in one line**, 3,040 to about 2,500 characters; every tool, env var, attribute and severity stays.
 - **The `brain-memory` skill description is one sentence plus its trigger phrases**, 569 to 236 characters, so the skills list every session loads costs less.
 - **The brain overlay `CLAUDE.md` is condensed to pseudocode dense rules.** Every tool, env var, marker kind and hard rule stays; the rationale goes. Its always loaded text drops from 6.7k to 3.0k characters.

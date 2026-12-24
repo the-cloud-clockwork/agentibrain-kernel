@@ -394,6 +394,8 @@ paths:
         A log that holds entries of many projects is judged entry by entry. Text
         that names no project is returned, and the fleet digests under
         brain-feed, which copy every project's text without naming it, are not.
+        An edit another host makes to a vault on NFS can take up to a minute to
+        show.
       parameters:
         - name: q
           in: query

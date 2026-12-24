@@ -160,6 +160,16 @@ def test_only_text_files_outside_the_skipped_folders_are_searched(vault: Path, s
     assert _paths(search("quokka")) == sorted([*kept, "left/broken.md"])
 
 
+@pytest.mark.parametrize("word", ["—", "日本", "x—1", "café"])
+def test_a_word_outside_ascii_is_found(vault: Path, search: Search, word: str):
+    hit = _note(vault, "left/one.md", "first\nX—1 日本語 CAFÉ\n")
+    _note(vault, "left/two.md", "x-1 cafe\n")
+
+    [row] = search(word)
+
+    assert (row["path"], row["snippets"][0]["line"]) == (hit, 2)
+
+
 @pytest.mark.parametrize("word", [*"abcdefghijklmnopqrstuvwxyz", "é", "ß", "σ", "µ", "ı"])
 def test_a_letter_matches_every_character_its_ignorecase_pattern_matches(
     vault: Path, search: Search, word: str

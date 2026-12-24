@@ -167,6 +167,7 @@ def require_router_token(
 @asynccontextmanager
 async def _claim_vault(_: FastAPI):
     instance_claim.claim_vault(VAULT_ROOT, scope.BRAIN_ID or "default")
+    threading.Thread(target=vault_reader.load_search_text, name="vault-load", daemon=True).start()
     yield
 
 
