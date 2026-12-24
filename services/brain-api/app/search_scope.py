@@ -14,6 +14,7 @@ from typing import Any
 from .feed import BRAIN_FEED_DIR, _parse_frontmatter
 from .markers import _PROVENANCE_ATTR_RE, _PROVENANCE_RE, _listed, _slugify, claimed_projects
 
+Owners = list[tuple[int, frozenset[str]]]
 UNATTRIBUTED = frozenset({"", "unknown", "unattributed"})
 _ENTRY_HEADER_RE = re.compile(r"^(?:##|- \[x\])\s+\d{4}-\d{2}-\d{2}T")
 
@@ -40,20 +41,25 @@ def _file_claims(rel: str, text: str) -> set[str]:
     return claims
 
 
-def visible_lines(rel: str, lines: list[str], projects: frozenset[str]) -> list[bool]:
-    """One flag per line; none for a fleet digest, which copies every project's text unnamed."""
+def line_owners(rel: str, lines: list[str]) -> Owners:
+    """Each run of lines and its projects; none for a fleet digest, which names no project."""
     if PurePosixPath(rel).is_relative_to(BRAIN_FEED_DIR):
-        return [False] * len(lines)
-
-    def admitted(claims: set[str]) -> bool:
-        return not claims or any(_names(claim, wanted) for claim in claims for wanted in projects)
-
-    in_file = current = admitted(_file_claims(rel, "".join(lines)))
-    flags = []
-    for line in lines:
+        return []
+    in_file = frozenset(_file_claims(rel, "".join(lines)))
+    owners = [(0, in_file)]
+    for i, line in enumerate(lines):
         if _ENTRY_HEADER_RE.match(line):
             named = _PROVENANCE_RE.search(line)
             claims = _claims(dict(_PROVENANCE_ATTR_RE.findall(named.group(1)))) if named else set()
-            current = admitted(claims) if claims else in_file
-        flags.append(current)
+            owners.append((i, frozenset(claims) or in_file))
+    return owners
+
+
+def visible_lines(owners: Owners, count: int, projects: frozenset[str]) -> list[bool]:
+    """One flag per line of a file of `count` lines."""
+    flags = [False] * count
+    ends = [start for start, _ in owners[1:]] + [count]
+    for (start, claims), end in zip(owners, ends, strict=False):
+        if not claims or any(_names(claim, wanted) for claim in claims for wanted in projects):
+            flags[start:end] = [True] * (end - start)
     return flags

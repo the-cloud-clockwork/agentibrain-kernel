@@ -165,12 +165,13 @@ def require_router_token(
 
 
 @asynccontextmanager
-async def _claim_vault(_: FastAPI):
+async def _open_vault(_: FastAPI):
     instance_claim.claim_vault(VAULT_ROOT, scope.BRAIN_ID or "default")
+    threading.Thread(target=vault_reader.load_search_text, name="vault-load", daemon=True).start()
     yield
 
 
-app = FastAPI(title="agentibrain brain-api", version="0.3.0", lifespan=_claim_vault)
+app = FastAPI(title="agentibrain brain-api", version="0.3.0", lifespan=_open_vault)
 
 
 @app.get("/health")

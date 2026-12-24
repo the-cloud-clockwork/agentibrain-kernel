@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import vault_text
 from .search_scope import visible_lines
 
 VAULT_ROOT = Path(os.environ.get("VAULT_ROOT", "/vault")).resolve()
@@ -98,6 +100,18 @@ def read_file(path: str, max_bytes: int | None = None) -> dict:
     }
 
 
+def _searched_files(base: Path) -> Iterator[str]:
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames[:] = [d for d in dirnames if d not in SEARCH_SKIP_DIRS]
+        for fn in filenames:
+            if Path(fn).suffix.lower() in SEARCH_EXTENSIONS:
+                yield os.path.join(dirpath, fn)
+
+
+def load_search_text() -> None:
+    vault_text.refresh(VAULT_ROOT, VAULT_ROOT, _searched_files(VAULT_ROOT))
+
+
 def search_vault(
     q: str,
     prefix: str = "",
@@ -112,72 +126,56 @@ def search_vault(
     tokens = q.lower().split()
     if not tokens:
         return {"query": q, "count": 0, "results": []}
-    patterns = [re.compile(re.escape(t), re.IGNORECASE) for t in tokens]
     results: list[dict] = []
 
-    for dirpath, dirnames, filenames in os.walk(base):
-        dirnames[:] = [d for d in dirnames if d not in SEARCH_SKIP_DIRS]
-        for fn in filenames:
-            if Path(fn).suffix.lower() not in SEARCH_EXTENSIONS:
+    for text in vault_text.refresh(VAULT_ROOT, base, _searched_files(base)):
+        name = Path(text.path)
+        filename_token_hits = sum(1 for t in tokens if t in name.name.lower())
+        matches = [vault_text.matching_lines(text, t) for t in tokens]
+        if not filename_token_hits and not any(matches):
+            continue
+
+        lines = text.lines
+        shown = [True] * len(lines)
+        if projects:
+            shown = visible_lines(text.owners, len(lines), projects)
+            if not any(shown):
                 continue
-            full = Path(dirpath, fn)
-            rel = str(full.relative_to(VAULT_ROOT))
-            fn_lower = fn.lower()
-            filename_token_hits = sum(1 for t in tokens if t in fn_lower)
-            try:
-                with open(full, encoding="utf-8", errors="replace") as f:
-                    lines = f.readlines()
-            except OSError:
-                continue
+            matches = [{i for i in found if shown[i]} for found in matches]
+        hit_indices = sorted(set().union(*matches))
+        if not hit_indices and not filename_token_hits:
+            continue
 
-            shown = visible_lines(rel, lines, projects) if projects else [True] * len(lines)
-            if projects and not any(shown):
-                continue
+        snippets: list[dict] = []
+        for idx in hit_indices[:3]:
+            start = max(0, idx - context_lines)
+            end = min(len(lines), idx + context_lines + 1)
+            snippet = "".join(lines[i] for i in range(start, end) if shown[i]).rstrip()
+            snippets.append({"line": idx + 1, "snippet": snippet})
 
-            hit_indices: list[int] = []
-            tokens_found: set[int] = set()
-            for i, line in enumerate(lines):
-                if not shown[i]:
-                    continue
-                for ti, pat in enumerate(patterns):
-                    if pat.search(line):
-                        if i not in hit_indices:
-                            hit_indices.append(i)
-                        tokens_found.add(ti)
-
-            if not hit_indices and not filename_token_hits:
-                continue
-
-            snippets: list[dict] = []
-            for idx in hit_indices[:3]:
-                start = max(0, idx - context_lines)
-                end = min(len(lines), idx + context_lines + 1)
-                snippet = "".join(lines[i] for i in range(start, end) if shown[i]).rstrip()
-                snippets.append({"line": idx + 1, "snippet": snippet})
-
-            all_tokens_matched = len(tokens_found) == len(tokens)
-            # Cap the line-hit component so a large journal-style file with
-            # 500 matching lines doesn't dominate a tight 3-line arc that
-            # matches everything. Without this cap, in-batch normalization
-            # in kb.py awards 1.0 to the longest file and crushes semantic
-            # hits with genuine cosine similarity >= 0.8.
-            score = (
-                min(len(hit_indices), 30)
-                + (10 * filename_token_hits)
-                + (20 if all_tokens_matched else 0)
-            )
-            results.append(
-                {
-                    "path": rel,
-                    "score": score,
-                    "match_count": len(hit_indices),
-                    "tokens_matched": len(tokens_found),
-                    "tokens_total": len(tokens),
-                    "filename_match": filename_token_hits > 0,
-                    "snippets": snippets,
-                    "title": Path(fn).stem,
-                }
-            )
+        tokens_matched = sum(1 for found in matches if found)
+        # Cap the line-hit component so a large journal-style file with
+        # 500 matching lines doesn't dominate a tight 3-line arc that
+        # matches everything. Without this cap, in-batch normalization
+        # in kb.py awards 1.0 to the longest file and crushes semantic
+        # hits with genuine cosine similarity >= 0.8.
+        score = (
+            min(len(hit_indices), 30)
+            + (10 * filename_token_hits)
+            + (20 if tokens_matched == len(tokens) else 0)
+        )
+        results.append(
+            {
+                "path": text.path,
+                "score": score,
+                "match_count": len(hit_indices),
+                "tokens_matched": tokens_matched,
+                "tokens_total": len(tokens),
+                "filename_match": filename_token_hits > 0,
+                "snippets": snippets,
+                "title": name.stem,
+            }
+        )
 
     results.sort(key=lambda r: (-r["score"], r["path"]))
     results = results[:limit]
