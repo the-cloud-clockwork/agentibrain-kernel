@@ -1,6 +1,6 @@
 ---
 name: brain-memory
-description: Writes brain markers, ingests documents into the brain and searches it through the agentibrain MCP tools. Covers the marker attributes, where each marker lands in the vault, how markers reach brain-api, when to ingest instead of marking, and how to confirm content is searchable. Use when recording a lesson, decision, milestone or signal, persisting a design, research result or handoff, searching past work, or when the operator says "remember this", "write a lesson", "raise a signal", "ingest this", "search the brain" or "have we seen this before".
+description: Writes brain markers, ingests documents and searches the brain through the agentibrain MCP tools. Use when the operator says "remember this", "write a lesson", "raise a signal", "ingest this", "search the brain" or "have we seen this before".
 ---
 
 # Brain Memory
