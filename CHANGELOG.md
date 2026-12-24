@@ -8,6 +8,10 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ## [Unreleased]
 
+### Changed
+
+- **The brain overlay `CLAUDE.md` is condensed to pseudocode dense rules.** Every tool, env var, marker kind and hard rule stays; the rationale goes. Its always loaded text drops from 6.7k to 3.0k characters.
+
 ### Security
 
 - **A merge group proves its runner is refused by MinIO, swarm Redis and the hives.**
