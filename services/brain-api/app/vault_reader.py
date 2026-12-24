@@ -11,6 +11,8 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .search_scope import visible_lines
+
 VAULT_ROOT = Path(os.environ.get("VAULT_ROOT", "/vault")).resolve()
 RAW_INBOX_PREFIX = os.environ.get("RAW_INBOX_PREFIX", "raw/inbox").strip("/")
 MAX_FILE_BYTES = int(os.environ.get("MAX_FILE_BYTES", str(5 * 1024 * 1024)))
@@ -101,6 +103,7 @@ def search_vault(
     prefix: str = "",
     limit: int = 20,
     context_lines: int = 2,
+    projects: frozenset[str] = frozenset(),
 ) -> dict:
     base = resolve_inside_vault(prefix) if prefix else VAULT_ROOT
     if not base.exists():
@@ -127,9 +130,15 @@ def search_vault(
             except OSError:
                 continue
 
+            shown = visible_lines(rel, lines, projects) if projects else [True] * len(lines)
+            if projects and not any(shown):
+                continue
+
             hit_indices: list[int] = []
             tokens_found: set[int] = set()
             for i, line in enumerate(lines):
+                if not shown[i]:
+                    continue
                 for ti, pat in enumerate(patterns):
                     if pat.search(line):
                         if i not in hit_indices:
@@ -143,7 +152,7 @@ def search_vault(
             for idx in hit_indices[:3]:
                 start = max(0, idx - context_lines)
                 end = min(len(lines), idx + context_lines + 1)
-                snippet = "".join(lines[start:end]).rstrip()
+                snippet = "".join(lines[i] for i in range(start, end) if shown[i]).rstrip()
                 snippets.append({"line": idx + 1, "snippet": snippet})
 
             all_tokens_matched = len(tokens_found) == len(tokens)

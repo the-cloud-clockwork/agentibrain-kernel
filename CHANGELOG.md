@@ -8,6 +8,13 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ## [Unreleased]
 
+### Added
+
+- **`GET /vault/search` takes a `project`.** Text of any other project is left out before the
+  limit applies, entry by entry in a lesson or milestone log that holds several projects. Text
+  that names no project stays, and the `brain-feed` digests, which copy every project's text
+  without naming it, are skipped. Without `project` the search is unchanged.
+
 ### Changed
 
 - **The brain overlay shows two marker examples and names the other two kinds in one line**, 3,040 to about 2,500 characters; every tool, env var, attribute and severity stays.

@@ -69,6 +69,7 @@ from . import (
     provenance,
     receipts,
     scope,
+    search_scope,
     synthesis,
     vault_reader,
 )
@@ -407,11 +408,20 @@ def vault_search(
     prefix: str = Query("", description="Limit to a subdirectory"),
     limit: int = Query(20, ge=1, le=200),
     context_lines: int = Query(2, ge=0, le=10),
+    project: str = Query(
+        "",
+        max_length=512,
+        description="Project ids, comma separated: leave out text of any other project",
+    ),
     _: None = Depends(require_token),
 ) -> dict:
     try:
         return vault_reader.search_vault(
-            q=q, prefix=prefix, limit=limit, context_lines=context_lines
+            q=q,
+            prefix=prefix,
+            limit=limit,
+            context_lines=context_lines,
+            projects=search_scope.requested(project),
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc))

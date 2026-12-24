@@ -718,7 +718,7 @@ All vault reads and writes flow through brain-api (which mounts `/vault` directl
 |---|---|---|
 | `/vault/list` | GET | List vault files under a path |
 | `/vault/read` | GET | Read a vault file by path |
-| `/vault/search` | GET | Full-text search across the vault |
+| `/vault/search` | GET | Full-text search across the vault; `project=<id>` leaves out text of any other project and keeps text that names none |
 | `/vault/write_inbox` | POST | Write a file to `raw/inbox/` |
 
 ---
