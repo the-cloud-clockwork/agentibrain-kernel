@@ -12,9 +12,12 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from typing import TYPE_CHECKING
 
-from mcp.server.fastmcp import FastMCP
-from tools.common import http_request
+from tools.common import ADDS, http_request
+
+if TYPE_CHECKING:
+    from fastmcp import FastMCP
 
 BRAIN_API_URL = os.getenv(
     "BRAIN_API_URL",
@@ -35,7 +38,7 @@ def _headers() -> dict:
 
 def register(mcp: FastMCP):
 
-    @mcp.tool()
+    @mcp.tool(annotations=ADDS)
     async def brain_tick(
         no_ai: bool = False,
         wait: bool = True,

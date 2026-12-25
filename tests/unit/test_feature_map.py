@@ -18,9 +18,10 @@ def _feature(node: ast.expr) -> str:
 
 def _marked() -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
-    for path in sorted((ROOT / "tests").rglob("test_*.py")):
+    roots = (ROOT / "tests", ROOT / "services" / "mcp" / "tests")
+    for path in sorted(path for root in roots for path in root.rglob("test_*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.FunctionDef):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 name = f"{path.relative_to(ROOT).as_posix()}::{node.name}"
                 for feature in filter(None, map(_feature, node.decorator_list)):
                     found.setdefault(feature, set()).add(name)

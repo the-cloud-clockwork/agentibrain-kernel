@@ -1,0 +1,263 @@
+{
+  "brain_feed": {
+    "arguments": {},
+    "required": [],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "brain_get_arc": {
+    "arguments": {
+      "cluster_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "cluster_id"
+    ],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "brain_ingest": {
+    "arguments": {
+      "content": {
+        "type": "string"
+      },
+      "title": {
+        "default": "",
+        "type": "string"
+      },
+      "producer": {
+        "default": "agent",
+        "type": "string"
+      },
+      "chunk_size": {
+        "default": 200000,
+        "type": "integer"
+      },
+      "repository": {
+        "default": "",
+        "type": "string"
+      }
+    },
+    "required": [
+      "content"
+    ],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "brain_read_detail": {
+    "arguments": {
+      "entity_id": {
+        "type": "string"
+      },
+      "revision": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "section": {
+        "default": "",
+        "type": "string"
+      },
+      "section_offset": {
+        "default": 0,
+        "type": "integer"
+      },
+      "reference_offset": {
+        "default": 0,
+        "type": "integer"
+      },
+      "content_hash": {
+        "default": "",
+        "type": "string"
+      },
+      "page_size": {
+        "default": 16,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "entity_id"
+    ],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "brain_search_arcs": {
+    "arguments": {
+      "query": {
+        "type": "string"
+      },
+      "top_k": {
+        "default": 5,
+        "type": "integer"
+      },
+      "min_heat": {
+        "default": 0,
+        "type": "integer"
+      },
+      "min_score": {
+        "default": 0.0,
+        "type": "number"
+      },
+      "project": {
+        "default": "",
+        "type": "string"
+      },
+      "expand_graph": {
+        "default": false,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "brain_tick": {
+    "arguments": {
+      "no_ai": {
+        "default": false,
+        "type": "boolean"
+      },
+      "wait": {
+        "default": true,
+        "type": "boolean"
+      },
+      "timeout": {
+        "default": 45,
+        "type": "integer"
+      },
+      "source": {
+        "default": "mcp-agent",
+        "type": "string"
+      }
+    },
+    "required": [],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "kb_brief": {
+    "arguments": {
+      "query": {
+        "type": "string"
+      },
+      "limit": {
+        "default": 8,
+        "type": "integer"
+      },
+      "model": {
+        "default": "",
+        "type": "string"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "kb_search": {
+    "arguments": {
+      "query": {
+        "type": "string"
+      },
+      "limit": {
+        "default": 10,
+        "type": "integer"
+      },
+      "include_artifact": {
+        "default": true,
+        "type": "boolean"
+      },
+      "include_obsidian": {
+        "default": true,
+        "type": "boolean"
+      },
+      "min_score": {
+        "default": 0.0,
+        "type": "number"
+      },
+      "producer": {
+        "default": "",
+        "type": "string"
+      },
+      "project": {
+        "default": "",
+        "type": "string"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "vault_list": {
+    "arguments": {
+      "prefix": {
+        "default": "",
+        "type": "string"
+      },
+      "limit": {
+        "default": 200,
+        "type": "integer"
+      }
+    },
+    "required": [],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  },
+  "vault_read": {
+    "arguments": {
+      "path": {
+        "type": "string"
+      },
+      "max_bytes": {
+        "default": 100000,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "output": {
+      "result": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -18,9 +18,20 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   project memory, swarm task recall and alerts from this package instead of the adapter inside
   agentihooks. Nothing turns on by itself; see `docs/CONNECTOR.md`. The `hooks` extra installs
   agentihooks on Python 3.12 and newer.
+- **The MCP server serves content and a prompt.** `brain://feed`, `brain://arc/{cluster_id}` and
+  `brain://vault/{path}` are resources, and `recall` is a prompt that starts a recall. A path that
+  leaves the vault is refused before brain-api is asked.
 
 ### Changed
 
+- **The MCP server is one native FastMCP 4 process.** The Node package `mcp-proxy` and the stdio
+  server behind it are gone from the image. The ten tools, `/mcp`, `/ping`, the port, the
+  environment variables, `X-API-Key` and both values of `MCP_AUTH_MODE` stay. Three things end:
+  `/sse`, so a client that names it moves to `/mcp` with the transport `http`; the CORS headers, so
+  a page in a browser cannot call the server; and silence about an argument a tool does not know,
+  which is an error now. A request holds at most 16 MiB.
+  `brain_get_arc` now escapes the `cluster_id` it puts in the address, so an id with `/` or `?` in it
+  finds its own arc.
 - **Five hot arcs instead of ten.** The client default is `BRAIN_HOT_ARCS_TOP_N=5`, and `install`
   rewrites the old default of ten in the brain's `.env`. Any other value stays.
 - **The brain overlay `CLAUDE.md` is a contract of at most 800 characters.** Its sections are rules

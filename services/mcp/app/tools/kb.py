@@ -12,9 +12,13 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from typing import TYPE_CHECKING
 
 import aiohttp
-from mcp.server.fastmcp import FastMCP
+from tools.common import READS
+
+if TYPE_CHECKING:
+    from fastmcp import FastMCP
 
 EMBEDDINGS_URL = os.getenv("EMBEDDINGS_URL", "http://agentibrain-embeddings:8080")
 EMBEDDINGS_API_KEY = os.environ.get("EMBEDDINGS_API_KEY") or ""
@@ -162,7 +166,7 @@ async def _inference_chat(system_prompt: str, user_prompt: str, model: str) -> s
 def register(mcp: FastMCP):
     """Register knowledge-base tools on a FastMCP server."""
 
-    @mcp.tool()
+    @mcp.tool(annotations=READS)
     async def kb_search(
         query: str,
         limit: int = 10,
@@ -264,7 +268,7 @@ def register(mcp: FastMCP):
             }
         )
 
-    @mcp.tool()
+    @mcp.tool(annotations=READS)
     async def kb_brief(
         query: str,
         limit: int = 8,

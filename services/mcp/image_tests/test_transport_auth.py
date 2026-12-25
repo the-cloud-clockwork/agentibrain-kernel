@@ -196,8 +196,14 @@ def test_key_stays_off_process_command_lines(required, key):
     name, _ = required
     argv = _docker("exec", name, "sh", "-c", "cat /proc/[0-9]*/cmdline | tr '\\0' ' '")
     assert argv.returncode == 0, argv.stderr
-    assert "mcp-proxy" in argv.stdout
+    assert "server.py" in argv.stdout
     assert key not in argv.stdout
+
+
+def test_the_image_holds_no_node(image):
+    look = "for name in node npm mcp-proxy; do command -v $name; done; echo looked"
+    found = _docker("run", "--rm", "--entrypoint=sh", image, "-c", look)
+    assert found.stdout == "looked\n"
 
 
 def test_local_mode_serves_without_key(local):

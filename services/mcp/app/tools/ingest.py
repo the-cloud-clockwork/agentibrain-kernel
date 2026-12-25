@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import json
 import os
-
-from mcp.server.fastmcp import FastMCP
+from typing import TYPE_CHECKING
 
 import aiohttp
+from tools.common import ADDS
+
+if TYPE_CHECKING:
+    from fastmcp import FastMCP
 
 
 BRAIN_API_URL = os.getenv(
@@ -26,7 +29,7 @@ def _headers() -> dict:
 
 def register(mcp: FastMCP):
 
-    @mcp.tool()
+    @mcp.tool(annotations=ADDS)
     async def brain_ingest(
         content: str,
         title: str = "",

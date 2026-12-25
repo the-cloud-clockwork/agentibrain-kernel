@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+from typing import TYPE_CHECKING
+from urllib.parse import quote
 
-from mcp.server.fastmcp import FastMCP
-from tools.common import http_request
+from tools.common import READS, http_request
+
+if TYPE_CHECKING:
+    from fastmcp import FastMCP
 
 EMBED_URL = os.getenv("EMBEDDINGS_URL", "http://agentibrain-embeddings:8080")
 EMBED_KEY = os.getenv("EMBEDDINGS_API_KEY", "")
@@ -63,6 +67,15 @@ async def brain_read_detail(
     the same section and returned offsets. Missing detail is an error; this
     tool never substitutes an indexed preview. Entity ids include their type
     prefix, such as arc:cluster or lesson:key. Each section is returned whole.
+
+    Args:
+        entity_id: The entity with its type prefix.
+        revision: Revision to pin; the newest when left out.
+        section: One section by name; empty reads them in order.
+        section_offset: Returned offset of the next section.
+        reference_offset: Returned offset of the next reference.
+        content_hash: Hash the first answer returned, to refuse a changed source.
+        page_size: Most sections and most references in one answer.
     """
     if not BRAIN_API_URL:
         return json.dumps({"error": "BRAIN_API_URL not set"})
@@ -87,10 +100,88 @@ async def brain_read_detail(
     )
 
 
+async def brain_get_arc(cluster_id: str) -> str:
+    """Fetch a legacy preview and metadata for a single arc by cluster_id.
+
+    This tool returns an indexed excerpt or at most 2000 vault characters,
+    never a guaranteed full source. Use brain_read_detail for complete,
+    revision-pinned sections. Preview access remains available during rollback.
+
+    Args:
+        cluster_id: The arc's cluster_id (the `key` field from brain_search_arcs).
+    """
+    # Try direct key lookup in pgvector (fast, no embedding needed)
+    if EMBED_KEY:
+        raw = await http_request(
+            "GET",
+            f"{EMBED_URL.rstrip('/')}/by-key/{quote(cluster_id, safe='')}",
+            headers=_headers(),
+            timeout=10,
+        )
+        try:
+            data = json.loads(raw)
+            if "chunks" in data and data["chunks"]:
+                chunk = data["chunks"][0]
+                return json.dumps(
+                    {
+                        "cluster_id": cluster_id,
+                        "source": "embeddings",
+                        "complete": False,
+                        "representation": "preview",
+                        "metadata": chunk.get("metadata") or {},
+                        "text_preview": chunk.get("text_preview", ""),
+                    },
+                    indent=2,
+                )
+        except json.JSONDecodeError:
+            pass
+
+    # Fallback: search vault for arc file by cluster_id filename
+    if BRAIN_API_URL:
+        headers = {}
+        if BRAIN_API_TOKEN:
+            headers["Authorization"] = f"Bearer {BRAIN_API_TOKEN}"
+        raw = await http_request(
+            "GET",
+            f"{BRAIN_API_URL.rstrip('/')}/vault/search",
+            headers=headers,
+            params={"q": cluster_id, "limit": "3"},
+            timeout=10,
+        )
+        try:
+            data = json.loads(raw)
+            for hit in data.get("results", []):
+                if cluster_id in hit.get("path", ""):
+                    read_raw = await http_request(
+                        "GET",
+                        f"{BRAIN_API_URL.rstrip('/')}/vault/read",
+                        headers=headers,
+                        params={"path": hit["path"]},
+                        timeout=10,
+                    )
+                    read_data = json.loads(read_raw)
+                    if read_data.get("content"):
+                        return json.dumps(
+                            {
+                                "cluster_id": cluster_id,
+                                "source": "vault",
+                                "complete": False,
+                                "representation": "preview",
+                                "path": hit["path"],
+                                "content": read_data["content"][:2000],
+                            },
+                            indent=2,
+                        )
+        except (json.JSONDecodeError, KeyError):
+            pass
+
+    return json.dumps({"error": f"cluster_id not found: {cluster_id}"})
+
+
 def register(mcp: FastMCP):
     """Register brain arc tools on a FastMCP server."""
 
-    @mcp.tool()
+    @mcp.tool(annotations=READS)
     async def brain_search_arcs(
         query: str,
         top_k: int = 5,
@@ -175,82 +266,5 @@ def register(mcp: FastMCP):
 
         return await _search_response(query, filtered, project, expand_graph)
 
-    mcp.tool()(brain_read_detail)
-
-    @mcp.tool()
-    async def brain_get_arc(cluster_id: str) -> str:
-        """Fetch a legacy preview and metadata for a single arc by cluster_id.
-
-        This tool returns an indexed excerpt or at most 2000 vault characters,
-        never a guaranteed full source. Use brain_read_detail for complete,
-        revision-pinned sections. Preview access remains available during rollback.
-
-        Args:
-            cluster_id: The arc's cluster_id (the `key` field from brain_search_arcs).
-        """
-        # Try direct key lookup in pgvector (fast, no embedding needed)
-        if EMBED_KEY:
-            raw = await http_request(
-                "GET",
-                f"{EMBED_URL.rstrip('/')}/by-key/{cluster_id}",
-                headers=_headers(),
-                timeout=10,
-            )
-            try:
-                data = json.loads(raw)
-                if "chunks" in data and data["chunks"]:
-                    chunk = data["chunks"][0]
-                    return json.dumps(
-                        {
-                            "cluster_id": cluster_id,
-                            "source": "embeddings",
-                            "complete": False,
-                            "representation": "preview",
-                            "metadata": chunk.get("metadata") or {},
-                            "text_preview": chunk.get("text_preview", ""),
-                        },
-                        indent=2,
-                    )
-            except json.JSONDecodeError:
-                pass
-
-        # Fallback: search vault for arc file by cluster_id filename
-        if BRAIN_API_URL:
-            headers = {}
-            if BRAIN_API_TOKEN:
-                headers["Authorization"] = f"Bearer {BRAIN_API_TOKEN}"
-            raw = await http_request(
-                "GET",
-                f"{BRAIN_API_URL.rstrip('/')}/vault/search",
-                headers=headers,
-                params={"q": cluster_id, "limit": "3"},
-                timeout=10,
-            )
-            try:
-                data = json.loads(raw)
-                for hit in data.get("results", []):
-                    if cluster_id in hit.get("path", ""):
-                        read_raw = await http_request(
-                            "GET",
-                            f"{BRAIN_API_URL.rstrip('/')}/vault/read",
-                            headers=headers,
-                            params={"path": hit["path"]},
-                            timeout=10,
-                        )
-                        read_data = json.loads(read_raw)
-                        if read_data.get("content"):
-                            return json.dumps(
-                                {
-                                    "cluster_id": cluster_id,
-                                    "source": "vault",
-                                    "complete": False,
-                                    "representation": "preview",
-                                    "path": hit["path"],
-                                    "content": read_data["content"][:2000],
-                                },
-                                indent=2,
-                            )
-            except (json.JSONDecodeError, KeyError):
-                pass
-
-        return json.dumps({"error": f"cluster_id not found: {cluster_id}"})
+    for tool in (brain_read_detail, brain_get_arc):
+        mcp.tool(annotations=READS)(tool)

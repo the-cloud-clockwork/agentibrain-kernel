@@ -2,8 +2,8 @@
 # Layered on top of agentibrain-kernel/helm/mcp/values.yaml.
 # Copy to your platform repo, replace every <your-*> placeholder, drop .example.
 #
-# This chart deploys the kernel's MCP retrieval gateway: 4 tools
-# (kb_search, kb_brief, brain_search_arcs, brain_get_arc) over HTTP.
+# This chart deploys the kernel's MCP server: ten tools, three
+# resources and a prompt over streamable HTTP.
 # Stateless — no vault mount needed.
 tpl:
   global:
@@ -33,7 +33,7 @@ tpl:
     secretPath: <your-secret-path>/agentibrain-mcp-dev      # nosecret
     targetSecretName: agentibrain-mcp-secrets      # nosecret
     data:                                          # nosecret
-      # Bearer mcp-proxy enforces on inbound callers.
+      # Key a caller sends in X-API-Key.
       - secretKey: MCP_PROXY_API_KEY               # nosecret
         remoteRef:                                 # nosecret
           key: <your-secret-path>/agentibrain-mcp-dev   # nosecret

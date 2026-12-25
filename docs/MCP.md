@@ -8,16 +8,32 @@ nav_order: 2
 
 The kernel ships an MCP server — `agentibrain-mcp` — that exposes brain + KB retrieval tools to agents. It lives in `services/mcp/` and is the canonical retrieval surface. Agents do not query Postgres, Obsidian, or the inference-gateway directly; they call these tools.
 
-## Tools (Phase 1)
+## Tools
 
 | Tool | Purpose |
 |---|---|
 | `brain_search_arcs` | Semantic search over arcs in `clusters/`. Filters by `min_heat` and `min_score`, ranked by cosine similarity. |
-| `brain_get_arc` | Fetch full text + metadata for one arc by `cluster_id`. |
+| `brain_get_arc` | Fetch a preview and the metadata of one arc by `cluster_id`. |
+| `brain_read_detail` | Read the full sections of an arc or lesson at one revision. |
 | `kb_search` | Federated retrieval across embeddings (semantic) + brain-api vault search (text). Normalised, score-ranked. |
 | `kb_brief` | Runs `kb_search`, synthesises a 3-5 line brief via inference-gateway, returns `candidate_refs` ready to feed downstream. |
+| `brain_feed` | The live feed: hot arcs, lessons, signals, operator intent. |
+| `vault_read` | Read one vault file by its path. |
+| `vault_list` | List vault files under a prefix. |
+| `brain_ingest` | Write text to the vault inbox. |
+| `brain_tick` | Force a tick so new content becomes retrievable. |
 
-Tool source: `services/mcp/app/tools/{arcs.py,kb.py}`.
+Tool source: `services/mcp/app/tools/`. `brain_ingest` and `brain_tick` write; every other tool carries the read only hint.
+
+## Resources and prompt
+
+| Address | Content |
+|---|---|
+| `brain://feed` | The live feed, as `brain_feed` answers it |
+| `brain://arc/{cluster_id}` | The preview of one arc, as `brain_get_arc` answers it |
+| `brain://vault/{path}` | The text of one vault file, cut at 100,000 bytes with a note when it was longer |
+
+A read that brain-api refuses is an error that names the next step. A path that leaves the vault is refused before brain-api is asked. The prompt `recall` takes a `query` and an optional `project` and tells an agent how to search, open and report what the brain holds.
 
 `kb_dispatch` and `kb_converse` are Phase 2 — they need bundle + theme assembler packages that currently live in the upstream `artifact-store` MCP.
 
@@ -29,7 +45,9 @@ Built from `services/mcp/Dockerfile` by the kernel `docker-build` workflow on ev
 
 ## Runtime
 
-Dockerfile pattern: FastMCP stdio Python server wrapped by `mcp-proxy` (npm) for HTTP/SSE. Port 8080. `/ping` returns `pong`. `/mcp` is the JSON-RPC endpoint.
+One Python process on FastMCP 4 serves streamable HTTP on `/mcp`, port 8080. `/ping` returns `pong` and needs no key. `app/server.py` holds `build_server`, which composes the tools, resources and prompt, and `main`, which runs it. It is the second reference server for the FastMCP manifesto of agentihooks, after the shared agentihooks server, and passes the same lint in CI.
+
+`/sse` is gone. A client that still names it moves to `/mcp` with the transport `http`.
 
 Required env vars:
 
@@ -40,13 +58,22 @@ Required env vars:
 | `EMBEDDINGS_URL` | agentibrain-embeddings service base URL |
 | `EMBEDDINGS_API_KEY` | bearer for embeddings — same token the kernel-internal services use |
 | `INFERENCE_URL` | inference-gateway endpoint (used by `kb_brief`) |
-| `KB_BRIEF_ROUTE` | named route in inference-gateway config |
-| `MCP_PROXY_API_KEY` | bearer enforced by mcp-proxy on inbound requests |
-| `MCP_AUTH_MODE` | `required` (image default, set by the chart): refuse to start without `MCP_PROXY_API_KEY`. `local` (set by Compose): the key is optional |
+| `BRAIN_BRIEF_MODEL` | model name `kb_brief` asks the inference-gateway for |
+| `MCP_PROXY_API_KEY` | the key a caller sends in `X-API-Key`; an `Authorization` header counts for nothing |
+| `MCP_AUTH_MODE` | `required` (image default, set by the chart): refuse to start without `MCP_PROXY_API_KEY`. `local` (set by Compose): the key is optional, and enforced when it is set. Any other word refuses to start |
+| `MCP_PROXY_PORT`, `MCP_PROXY_STATELESS` | port, 8080; `false` keeps a session for each client, `true` by default |
 
 Auth is two-layered:
-1. The proxy authenticates the caller (LiteLLM gateway) with `MCP_PROXY_API_KEY`.
-2. The Python tools authenticate themselves to brain-api + embeddings with their own bearer tokens.
+1. The server authenticates the caller (LiteLLM gateway) with `MCP_PROXY_API_KEY`.
+2. The tools authenticate themselves to brain-api + embeddings with their own bearer tokens. The inbound key is never sent there.
+
+A request holds at most 16 MiB; a larger document goes to `brain_ingest` in parts. An argument a tool does not know is an error.
+
+## Rollout and rollback
+
+An agent reaches this server through its own registration, the one the brain overlay ships. The shared agentihooks server can offer it too, through the [`brain` connector](CONNECTOR.md), and `BRAIN_MCP_URL` in that server's environment is the switch. Leave it unset while the overlay registers the server, or an agent sees every tool twice: set it only once reads through the shared server work, together with removing the overlay's entry.
+
+To go back to an earlier transport, `git revert` its merge on `dev`: the image is published again from there.
 
 ## Install — Kubernetes
 
@@ -125,11 +152,10 @@ Restart Claude Code, then verify the tools are wired:
 
 ```
 /mcp                                # lists registered MCP servers
-                                    # expect "agentibrain" with 6 tools
+                                    # expect "agentibrain" with 10 tools
 ```
 
-The 4 tools (`brain_search_arcs`, `brain_get_arc`, `kb_search`, `kb_brief`)
-appear in your tool surface as `mcp__agentibrain__<tool>`.
+The tools appear in your tool surface as `mcp__agentibrain__<tool>`.
 
 ## Wiring Claude Code agent mode (Kubernetes)
 
@@ -161,7 +187,7 @@ Register `agentibrain` as an MCP server pointing at the in-cluster service URL. 
 GitOps path (in your `litellm-state` repo):
 1. `servers/agentibrain.json` — server entry with `url: http://mcp-agentibrain.<ns>:8080/mcp`, `transport: http`, `auth_type: api_key`.
 2. `teams/<team>.json` — add `agentibrain` to the team's server allowlist.
-3. `units/<unit>.json` — add `agentibrain` under `servers` and list the 4 tool names under `tools.agentibrain`.
+3. `units/<unit>.json` — add `agentibrain` under `servers` and list the tool names you want under `tools.agentibrain`.
 
 Reconcile workflow handles the rest. After reconcile, restart `litellm-0` once so it refreshes its in-process MCP tool cache.
 
@@ -174,7 +200,8 @@ BRAIN_API_URL=http://localhost:8102 \
 KB_ROUTER_TOKEN=... \
 EMBEDDINGS_URL=http://localhost:18080 \
 EMBEDDINGS_API_KEY=... \
-python app/server.py    # stdio MCP — connect with mcp-proxy or claude --debug
+MCP_AUTH_MODE=local \
+python app/server.py    # http://localhost:8080/mcp
 ```
 
-Smoke tests: `pytest services/mcp/tests/` (needs `helm` on PATH). Transport authentication of a built image: `pytest services/mcp/image_tests --mcp-image=<image>` (needs Docker).
+Tests: `pytest services/mcp/tests/` on Python 3.12 (needs `helm` on PATH). `services/mcp/tests/inventory.json` records the tools and their arguments; a change there is a change for every caller. The lint and the proxy of agentihooks: `tests/connector_host`. Transport authentication of a built image: `pytest services/mcp/image_tests --mcp-image=<image>` (needs Docker).
