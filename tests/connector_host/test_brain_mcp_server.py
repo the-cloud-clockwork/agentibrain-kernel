@@ -148,8 +148,8 @@ def shared(monkeypatch: pytest.MonkeyPatch, running_server: str) -> Iterator[Cal
     from hooks.connectors import discovery
     from scripts.mcp_serving import connectors
 
-    async def named(_name: str) -> bool:
-        return True
+    async def named(name: str) -> bool:
+        return name == "brain"
 
     monkeypatch.setattr(connectors, "names_connector", named)
 
