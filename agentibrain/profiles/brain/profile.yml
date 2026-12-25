@@ -17,6 +17,8 @@ enabledMcpServers: []
 # No model, no effort, no otel — those come from the base profile.
 #
 # A role that reads its instructions on demand adds, in its own profile.yml:
-#   disclosure: {start: [profile/brain], skills: [brain-memory]}
+#   disclosure: {start: [profile/brain]}
 #   connectors: {brain: {max_bytes: 12288}}
+# The brain-memory skill is listed by itself where this profile is worn as an overlay;
+# only a role that extends it names the skill, under disclosure.skills.
 # Neither key stands here: either would change every home that wears this overlay.
