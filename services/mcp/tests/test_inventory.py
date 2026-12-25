@@ -44,3 +44,14 @@ async def test_every_argument_is_described_and_only_the_writers_write() -> None:
         for name, schema in tool.input_schema["properties"].items():
             assert schema.get("description"), f"{tool.name} says nothing of {name}"
     assert {name for name, tool in tools.items() if not tool.annotations.read_only_hint} == WRITERS
+
+
+@pytest.mark.feature("mcp-tool-inventory")
+async def test_an_argument_a_tool_does_not_know_is_an_error_that_names_it() -> None:
+    from fastmcp import Client
+    from server import build_server
+
+    given = {"path": "a.md", "lines": 3}
+    async with Client(build_server()) as client:
+        result = await client.call_tool("vault_read", given, raise_on_error=False)
+    assert result.is_error and "lines" in result.content[0].text

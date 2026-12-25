@@ -30,6 +30,8 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   `/sse`, so a client that names it moves to `/mcp` with the transport `http`; the CORS headers, so
   a page in a browser cannot call the server; and silence about an argument a tool does not know,
   which is an error now. A request holds at most 16 MiB.
+  `brain_get_arc` now escapes the `cluster_id` it puts in the address, so an id with `/` or `?` in it
+  finds its own arc.
 - **Five hot arcs instead of ten.** The client default is `BRAIN_HOT_ARCS_TOP_N=5`, and `install`
   rewrites the old default of ten in the brain's `.env`. Any other value stays.
 - **The brain overlay `CLAUDE.md` is a contract of at most 800 characters.** Its sections are rules

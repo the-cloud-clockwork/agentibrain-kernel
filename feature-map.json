@@ -146,7 +146,8 @@
       "seam": "MCP tools to their callers",
       "tests": [
         "services/mcp/tests/test_inventory.py::test_every_tool_keeps_its_name_arguments_defaults_and_output",
-        "services/mcp/tests/test_inventory.py::test_every_argument_is_described_and_only_the_writers_write"
+        "services/mcp/tests/test_inventory.py::test_every_argument_is_described_and_only_the_writers_write",
+        "services/mcp/tests/test_inventory.py::test_an_argument_a_tool_does_not_know_is_an_error_that_names_it"
       ]
     },
     {
