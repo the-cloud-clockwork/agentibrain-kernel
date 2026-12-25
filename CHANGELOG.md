@@ -14,9 +14,17 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   limit applies, entry by entry in a lesson or milestone log that holds several projects. Text
   that names no project stays, and the `brain-feed` digests, which copy every project's text
   without naming it, are skipped. Without `project` the search is unchanged.
+- **The kernel ships its own agentihooks connector, `brain`.** A role that names it gets the feed,
+  project memory, swarm task recall and alerts from this package instead of the adapter inside
+  agentihooks. Nothing turns on by itself; see `docs/CONNECTOR.md`. The `hooks` extra installs
+  agentihooks on Python 3.12 and newer.
 
 ### Changed
 
+- **Five hot arcs instead of ten.** The client default is `BRAIN_HOT_ARCS_TOP_N=5`, and `install`
+  rewrites the old default of ten in the brain's `.env`. Any other value stays.
+- **The brain overlay `CLAUDE.md` is a contract of at most 800 characters.** Its sections are rules
+  in the overlay, described by a `doctrine.yaml`, and read on demand where a home does that.
 - **`GET /vault/search` no longer rereads the vault on every request.** The text of each file stays
   in the service's memory, is loaded at startup and is read again only when the file changed. On a
   vault of 3,069 files a search took 3 to 6 seconds. Results and their order are the same. An edit

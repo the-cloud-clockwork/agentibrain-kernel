@@ -1,0 +1,24 @@
+version: 1
+sections:
+  profile/brain/preamble:
+    digest: >
+      Ask the brain first when context is missing, reach it through its MCP tools alone, and leave an insight as a
+      marker or a document through brain_ingest.
+  rule/brain-required-usage:
+    digest: >
+      Every brain read and durable write goes through the brain tools, never the vault by shell, file tools or curl.
+      Before a code scan, an architecture decision or a familiar bug, ask the brain.
+    enforcements: [brain-usage]
+  rule/brain-tools:
+    digest: >
+      brain_feed for state, kb_search and brain_search_arcs to find, brain_get_arc and vault_read to open, brain_ingest
+      to keep a document, brain_tick to make it searchable now.
+    triggers: [mcp__agentibrain]
+  rule/brain-markers:
+    digest: >
+      One insight per marker and five per session: lesson, decision, milestone or signal. An exposed credential is a
+      nuclear signal, at once.
+  rule/brain-session-context:
+    digest: >
+      The brain tells a session its project's memory, intent, signals and alerts by itself, as recalled state. When
+      nothing arrived, check brain_status.

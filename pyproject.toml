@@ -36,9 +36,14 @@ dev = [
     "ruff>=0.5",
     "mypy>=1.8",
 ]
+# The connector runs inside agentihooks, which needs Python 3.12; below it the extra installs nothing.
+hooks = ["agentihooks; python_version >= '3.12'"]
 
 [project.scripts]
 agentibrain = "agentibrain.cli:main"
+
+[project.entry-points."agentihooks.connectors"]
+brain = "agentibrain.connector.entry:brain"
 
 [project.urls]
 Homepage = "https://github.com/The-Cloud-Clockwork/agentibrain-kernel"
@@ -72,3 +77,4 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = ["feature(id): the behaviour of feature-map.json the test holds"]

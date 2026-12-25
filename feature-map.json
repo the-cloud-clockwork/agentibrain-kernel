@@ -1,0 +1,143 @@
+{
+  "features": [
+    {
+      "id": "connector-block-parity",
+      "origin": "operator",
+      "behaviour": "The connector's feed, project and alert blocks equal those of the agentihooks adapter byte for byte.",
+      "seam": "feed and prompt events to connector blocks",
+      "tests": [
+        "tests/connector_host/test_connector_host.py::test_the_recorded_blocks_are_what_the_adapter_says",
+        "tests/unit/test_connector.py::test_the_feed_over_http_reads_as_the_adapter_wrote_it",
+        "tests/unit/test_connector.py::test_the_feed_of_a_folder_reads_as_the_adapter_wrote_it",
+        "tests/unit/test_connector.py::test_the_project_block_reads_as_the_adapter_wrote_it",
+        "tests/unit/test_connector.py::test_the_alert_reads_as_the_adapter_wrote_it"
+      ]
+    },
+    {
+      "id": "connector-alert",
+      "origin": "operator",
+      "behaviour": "An open signal is told at a session's next prompt or refresh, repeated at later prompts two minutes apart, and told again when it closed and came back.",
+      "seam": "feed and prompt events to connector blocks",
+      "tests": [
+        "tests/unit/test_connector.py::test_an_alert_is_told_once_and_again_after_it_closed",
+        "tests/unit/test_connector.py::test_every_severity_has_its_place_in_the_contract",
+        "tests/unit/test_connector.py::test_an_open_alert_is_repeated_at_a_later_prompt",
+        "tests/unit/test_connector.py::test_an_alert_reaches_a_long_run_at_its_refresh",
+        "tests/unit/test_connector.py::test_a_brain_that_is_away_does_not_close_an_alert",
+        "tests/unit/test_connector.py::test_an_alert_comes_from_the_signal_file_without_an_address",
+        "tests/unit/test_connector.py::test_no_alert_is_asked_for_where_they_are_off"
+      ]
+    },
+    {
+      "id": "connector-project-scope",
+      "origin": "operator",
+      "behaviour": "A session gets the memory of its own project and brain only, and a refused session gets nothing.",
+      "seam": "feed and prompt events to connector blocks",
+      "tests": [
+        "tests/unit/test_connector.py::test_a_session_gets_its_own_project_and_no_other",
+        "tests/unit/test_connector.py::test_intent_that_names_another_project_stays_away",
+        "tests/unit/test_connector.py::test_a_refused_project_shows_nothing_remembered",
+        "tests/unit/test_connector.py::test_two_projects_and_two_brains_share_no_kept_answer",
+        "tests/unit/test_connector.py::test_a_session_stays_in_the_project_it_started_in",
+        "tests/unit/test_connector.py::test_the_settings_never_come_from_the_kernel_file",
+        "tests/unit/test_connector.py::test_only_the_word_off_lifts_the_project_scope"
+      ]
+    },
+    {
+      "id": "connector-told-once",
+      "origin": "operator",
+      "behaviour": "A refresh tells only what changed; after a compaction everything is told again.",
+      "seam": "feed and prompt events to connector blocks",
+      "tests": [
+        "tests/unit/test_connector.py::test_a_refresh_tells_only_what_changed",
+        "tests/unit/test_connector.py::test_a_compaction_makes_everything_news_again",
+        "tests/unit/test_connector.py::test_what_is_kept_for_a_session_survives_json"
+      ]
+    },
+    {
+      "id": "connector-outage",
+      "origin": "operator",
+      "behaviour": "While the brain is away a new session gets the last good answer, marked as stale and without expired entries.",
+      "seam": "feed and prompt events to connector blocks",
+      "tests": [
+        "tests/unit/test_connector.py::test_an_odd_answer_costs_its_own_entry_and_not_the_feed",
+        "tests/unit/test_connector.py::test_a_new_session_gets_the_last_good_answer",
+        "tests/unit/test_connector.py::test_an_expired_entry_is_not_told_from_the_kept_answer",
+        "tests/unit/test_connector.py::test_a_brain_never_reached_tells_nothing_and_raises_nothing"
+      ]
+    },
+    {
+      "id": "connector-arcs-choice",
+      "origin": "operator",
+      "behaviour": "One entry per normalized title, arcs of the session's repository before hotter ones, five arcs.",
+      "seam": "feed and prompt events to connector blocks",
+      "tests": [
+        "tests/unit/test_connector.py::test_a_size_of_zero_cuts_no_text",
+        "tests/unit/test_connector.py::test_one_arc_is_shown_for_each_normalized_title",
+        "tests/unit/test_connector.py::test_arcs_of_the_repository_come_before_hotter_ones",
+        "tests/unit/test_connector.py::test_the_repositorys_arc_is_the_one_kept_of_two_with_a_title",
+        "tests/unit/test_connector.py::test_five_arcs_are_shown_and_the_rest_is_counted",
+        "tests/unit/test_connector.py::test_the_fleet_table_puts_the_sessions_project_first",
+        "tests/unit/test_connector.py::test_the_project_block_holds_five_arcs_with_a_title_each",
+        "tests/unit/test_connector.py::test_one_entry_is_told_for_each_normalized_title"
+      ]
+    },
+    {
+      "id": "connector-task-recall",
+      "origin": "operator",
+      "behaviour": "A session bound to a swarm task starts with the brain's hits for the task's title.",
+      "seam": "feed and prompt events to connector blocks",
+      "tests": [
+        "tests/unit/test_connector.py::test_the_title_of_the_bound_task_is_searched_once"
+      ]
+    },
+    {
+      "id": "connector-status-proxy",
+      "origin": "operator",
+      "behaviour": "The status names the source and its faults without a secret, and the brain's MCP server is offered where its address is known.",
+      "seam": "the connector's status and proxy to agentihooks",
+      "tests": [
+        "tests/connector_host/test_connector_host.py::test_the_shared_server_mounts_the_brains_mcp_server",
+        "tests/unit/test_connector.py::test_the_status_names_the_source_and_its_faults_and_no_secret",
+        "tests/unit/test_connector.py::test_the_mcp_server_is_offered_only_where_its_address_is_known",
+        "tests/unit/test_connector.py::test_a_disabled_brain_tells_nothing_and_says_why"
+      ]
+    },
+    {
+      "id": "connector-hosted",
+      "origin": "operator",
+      "behaviour": "The installed package is discovered by agentihooks and its host runs every event of the connector.",
+      "seam": "the entry point to the agentihooks host",
+      "tests": [
+        "tests/connector_host/test_connector_host.py::test_the_installed_package_is_discovered_and_serves_the_home",
+        "tests/connector_host/test_connector_host.py::test_the_host_tells_a_session_its_context_through_every_event"
+      ]
+    },
+    {
+      "id": "overlay-contract",
+      "origin": "operator",
+      "behaviour": "The brain overlay loads a contract of at most 800 characters, and every section it names can be read.",
+      "seam": "the overlay to the agentihooks renderer",
+      "tests": [
+        "tests/connector_host/test_connector_host.py::test_a_home_with_the_overlay_passes_the_doctrine_check_and_reads_every_section",
+        "tests/unit/test_brain_overlay.py::test_the_contract_is_short_and_one_section",
+        "tests/unit/test_brain_overlay.py::test_the_contract_names_every_section_and_each_can_be_read",
+        "tests/unit/test_brain_overlay.py::test_the_contract_names_the_front_door_skill",
+        "tests/unit/test_brain_overlay.py::test_the_sidecar_describes_the_contract_and_every_section",
+        "tests/unit/test_brain_overlay.py::test_the_overlay_turns_nothing_on_for_the_chain_that_wears_it",
+        "tests/unit/test_brain_overlay.py::test_the_sections_state_the_client_defaults"
+      ]
+    },
+    {
+      "id": "hot-arcs-default",
+      "origin": "operator",
+      "behaviour": "The client default is five hot arcs, and an install turns the old default of ten into it.",
+      "seam": "install to the brain's own settings file",
+      "tests": [
+        "tests/unit/test_cli_install.py::test_install_completes_the_brain_env",
+        "tests/unit/test_hooks_env.py::test_install_migrates_previous_brain_client_defaults",
+        "tests/unit/test_hooks_env.py::test_an_arc_count_other_than_the_old_default_is_kept"
+      ]
+    }
+  ]
+}

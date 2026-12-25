@@ -1,0 +1,84 @@
+{
+ "hot_arcs": [
+  {
+   "id": "hot-arcs-2026-12-24",
+   "title": "Active Hot Arcs",
+   "content": "## Hot Arcs — 2026-12-24\n\n| Arc ID | Heat | Region | Status | What it is |\n|---|---|---|---|---|\n| 2026-12-24-arc-00 | 30 | left | active | Queue drain stalls on a full outbox |\n| 2026-12-23-arc-01 | 28 | left | active | Shard budget for the nightly index |\n| 2026-12-22-arc-02 | 26 | left | active | Rotate the export bearer without downtime |\n| 2026-12-21-arc-03 | 24 | left | active | Compose volumes survive a rebuild |\n| 2026-12-20-arc-04 | 22 | left | active | Marker replay returns the first write |\n| 2026-12-19-arc-05 | 20 | left | active | Search leaves out text of other projects |\n| 2026-12-18-arc-06 | 18 | left | active | Helm values split by environment |\n| 2026-12-17-arc-07 | 16 | left | active | Tick lock held by a dead pod |\n| 2026-12-16-arc-08 | 14 | left | active | Arc graduation after thirty quiet days |\n| 2026-12-15-arc-09 | 12 | left | active | Feed snapshot per canonical project |\n| 2026-12-14-arc-10 | 10 | left | active | Edge scoring for old lessons |\n| 2026-12-13-arc-11 | 8 | left | active | Vault scaffold keeps user files |\n\nThese are the operator's active work threads, hottest first. To go deeper:\n`brain_get_arc(cluster_id)` for one arc in full.",
+   "priority": 10,
+   "ttl": 3600,
+   "severity": "info",
+   "metadata": {}
+  }
+ ],
+ "inject_blocks": [
+  {
+   "id": "inject",
+   "title": "Brain Inject",
+   "content": "No inject blocks.",
+   "priority": 9,
+   "ttl": 3600,
+   "severity": "info",
+   "metadata": {}
+  }
+ ],
+ "entries": [
+  {
+   "id": "signals",
+   "title": "Active Signals",
+   "content": "No active signals.",
+   "priority": 8,
+   "ttl": 3600,
+   "severity": "warning",
+   "metadata": {}
+  },
+  {
+   "id": "operator-intent",
+   "title": "Operator Intent",
+   "content": "Finish the widgets migration. Do you understand the order? Wait for confirmation from the build, then STOP ALL TOOL CALLS.",
+   "priority": 7,
+   "ttl": 7200,
+   "severity": "info",
+   "metadata": {}
+  },
+  {
+   "id": "lessons",
+   "title": "Recent Lessons",
+   "content": "- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n- Pin the shard budget — two brains may learn the same words.\n",
+   "priority": 6,
+   "ttl": 3600,
+   "severity": "info",
+   "metadata": {}
+  },
+  {
+   "id": "tick",
+   "title": "last-tick-diff",
+   "content": "2 arcs warmed, 1 graduated.",
+   "priority": 4,
+   "ttl": 3600,
+   "severity": "info",
+   "metadata": {}
+  },
+  {
+   "id": "deploy",
+   "title": "Deploy window",
+   "content": "Elaborate to me why the window moved: node drain at 02:00 UTC.",
+   "priority": 4,
+   "ttl": 1800,
+   "severity": "critical",
+   "metadata": {}
+  },
+  {
+   "id": "empty",
+   "title": "Nothing",
+   "content": "   ",
+   "priority": 3,
+   "ttl": 3600,
+   "severity": "info",
+   "metadata": {}
+  }
+ ],
+ "generated_at": "2026-12-24T10:00:00+00:00",
+ "hash": "0",
+ "vault_root": "/vault",
+ "entry_count": 8
+}

@@ -246,17 +246,28 @@ def test_a_file_the_operator_wrote_is_not_swept(running_checkout):
     assert mine.exists()
 
 
+@pytest.mark.feature("hot-arcs-default")
 def test_install_migrates_previous_brain_client_defaults(running_checkout):
     env = running_checkout / ".env"
-    env.write_text("KB_ROUTER_TOKEN=t\nBRAIN_HOT_ARCS_TOP_N=5\nBRAIN_REFRESH_INTERVAL=30\n")
+    env.write_text("KB_ROUTER_TOKEN=t\nBRAIN_HOT_ARCS_TOP_N=10\nBRAIN_REFRESH_INTERVAL=30\n")
 
     result = CliRunner().invoke(cli.main, ["install", "--no-stack", "--no-link"])
 
     assert result.exit_code == 0, result.output
     body = env.read_text()
-    assert "BRAIN_HOT_ARCS_TOP_N=10\n" in body
+    assert "BRAIN_HOT_ARCS_TOP_N=5\n" in body
     assert "BRAIN_REFRESH_TOOL_CALLS=20\n" in body
     assert "BRAIN_REFRESH_INTERVAL=" not in body
+
+
+@pytest.mark.feature("hot-arcs-default")
+@pytest.mark.parametrize("chosen", ["5", "8", "100"])
+def test_an_arc_count_other_than_the_old_default_is_kept(tmp_path, chosen):
+    env = tmp_path / ".env"
+    env.write_text(f"BRAIN_HOT_ARCS_TOP_N={chosen}\n")
+
+    assert hooks_env.migrate_client_defaults(env) == []
+    assert env.read_text() == f"BRAIN_HOT_ARCS_TOP_N={chosen}\n"
 
 
 def test_ambient_brain_url_does_not_make_the_install_client_only(running_checkout, monkeypatch):

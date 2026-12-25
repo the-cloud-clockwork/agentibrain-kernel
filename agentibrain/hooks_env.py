@@ -32,7 +32,7 @@ def client_defaults(vault_path: Path | None) -> dict[str, str]:
     feed = vault_path.expanduser() / "brain-feed" if vault_path is not None else None
     return {
         "BRAIN_CHANNEL": "brain",
-        "BRAIN_HOT_ARCS_TOP_N": "10",
+        "BRAIN_HOT_ARCS_TOP_N": "5",
         "BRAIN_HTTP_TIMEOUT": "3",
         "BRAIN_HTTP_TOKEN": "",
         "BRAIN_PAYLOAD_MAX_BYTES": "1536",
@@ -56,8 +56,8 @@ def migrate_client_defaults(env_path: Path) -> list[str]:
     migrated = []
     output = []
     for line in lines:
-        if line == "BRAIN_HOT_ARCS_TOP_N=5":
-            output.append("BRAIN_HOT_ARCS_TOP_N=10")
+        if line == "BRAIN_HOT_ARCS_TOP_N=10":
+            output.append("BRAIN_HOT_ARCS_TOP_N=5")
             migrated.append("BRAIN_HOT_ARCS_TOP_N")
             continue
         if line.startswith("BRAIN_REFRESH_INTERVAL="):

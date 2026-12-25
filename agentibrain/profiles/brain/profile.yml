@@ -11,7 +11,12 @@ enabledMcpServers: []
 # It adds:
 #   1. Required brain tool routing for reads, durable writes, and ticks
 #   2. Rules for marker emission (what to emit, when, severity levels)
-#   3. Brain and amygdala channel discipline
+#   3. What the brain tells a session by itself, and through which channels
 #   4. A brain-usage reminder every 10 tool calls
 #
 # No model, no effort, no otel — those come from the base profile.
+#
+# A role that reads its instructions on demand adds, in its own profile.yml:
+#   disclosure: {start: [profile/brain], skills: [brain-memory]}
+#   connectors: {brain: {max_bytes: 12288}}
+# Neither key stands here: either would change every home that wears this overlay.

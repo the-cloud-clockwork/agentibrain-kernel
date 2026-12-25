@@ -1,0 +1,79 @@
+---
+title: Session connector
+parent: Reference
+nav_order: 3
+---
+
+# Session connector
+
+The kernel ships a [context connector](https://github.com/The-Cloud-Clockwork/agentihooks/blob/main/docs/reference/connectors.md) for agentihooks, named `brain`. It tells a session what the brain holds for it: the memory of its project, the operator's intent, open signals and alerts. It replaces the brain adapter inside agentihooks for the homes that name it, and changes nothing for the others.
+
+## Turning it on
+
+You need Python 3.12 or newer and an agentihooks that has context connectors, in the same environment as the kernel:
+
+```bash
+pip install 'agentibrain[hooks]'
+```
+
+Then name the connector in the `profile.yml` of a role that wears the brain overlay, and render the profile again:
+
+```yaml
+extends: [brain]
+disclosure:
+  start: [profile/brain]
+  skills: [brain-memory]
+connectors:
+  brain:
+    max_bytes: 12288
+```
+
+- `connectors` needs the `disclosure` key; agentihooks refuses to render it without. `disclosure` turns the whole home to reading on demand, so the overlay sets neither key itself.
+- `max_bytes` is what all blocks of one event may say together. Its default of 4,096 cuts a full feed, since one entry alone may hold 1,536.
+- `connector_status` shows whether it loaded and what it reports. `brain: false` turns it off again, and the adapter takes over.
+
+## What a session is told
+
+| Event | Text |
+|---|---|
+| Start | Project memory, what the brain finds for the title of the bound swarm task, the feed, an open alert |
+| Prompt | An open alert, again at a later prompt while it stays open, two minutes apart at least |
+| Every `BRAIN_REFRESH_TOOL_CALLS` tool calls | What changed since the session was last told, alerts included |
+| After a compaction | Everything again |
+
+- The text goes to the session itself, never to a broadcast channel: a channel reaches the sessions of every project.
+- A session of a project gets that project's arcs and lessons, and the operator's intent only when it names the project. A session outside any project gets the feed of the whole fleet, and so does every session with `BRAIN_PROJECT_SCOPE=off`.
+- Five hot arcs are shown, one for each title. Titles that differ only in case, spaces or punctuation count as the same. Arcs of the session's own repository come before hotter ones.
+- While the brain is away a session keeps what it has. A new session gets the last good answer from `~/.agentihooks/brain/connector`, for a day at most: project memory with a note that it is stale, a feed entry until its own `ttl` ends. An answer the brain refuses is never replaced by a kept one.
+- The brain is asked for everything at the same time, and one request takes four seconds at most: agentihooks leaves a connector alone for five minutes when it takes longer than five seconds.
+
+The contract has three severities, so `nuclear` arrives as `critical`, `warning` as `alert` and `resolved` as `info`. Project memory needs a brain-api that answers `GET /feed?project=`.
+
+## Settings
+
+The connector reads the environment only. agentihooks puts the values of `~/.agentibrain/.env` there, and takes the address out for a session it refuses the brain.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BRAIN_ENABLED` | on when there is an address or a feed folder | Whether sessions are told anything |
+| `BRAIN_URL`, `BRAIN_HTTP_TOKEN` | — | brain-api and its bearer; `KB_ROUTER_TOKEN` stands in for the second |
+| `BRAIN_SOURCE_TYPE`, `BRAIN_SOURCE_PATH` | `file`, `~/.agentihooks/brain-feed` | The feed folder, read when there is no address |
+| `BRAIN_HOT_ARCS_TOP_N` | `5` | Arcs shown; `0` shows all |
+| `BRAIN_PAYLOAD_MAX_BYTES` | `1536` | Longest text of one entry, in characters; `0` for no limit |
+| `BRAIN_REFRESH_TOOL_CALLS` | `20` | Tool calls between two refreshes; `every` in the profile wins |
+| `BRAIN_HTTP_TIMEOUT` | `3` | Seconds for one request, four at most |
+| `BRAIN_PROJECT_SCOPE` | `strict` | `off` for the fleet's feed; any other word is `strict` |
+| `BRAIN_PROJECT_MEMORY_STALE_SECONDS` | `86400` | How long a kept answer may stand in |
+| `AMYGDALA_ENABLED` | `false`, set to `true` by `agentibrain install` | Whether alerts are looked for |
+| `AMYGDALA_SIGNAL_PATH` | — | The signal file, read when there is no address |
+| `BRAIN_MCP_URL`, `MCP_PROXY_API_KEY` | — | The brain's [MCP server](MCP.md) and its key |
+
+With `BRAIN_MCP_URL` in the environment of the shared agentihooks MCP server, that server offers the brain's tools under the connector's name to the homes that name it: `kb_search` is `brain_kb_search` there.
+
+## What it does not do
+
+Markers are still captured by the writer inside agentihooks at each Stop. The agentihooks metrics on delivered brain context count the adapter's deliveries only.
+
+## Tests
+
+`tests/unit/test_connector.py` runs the connector against a brain-api on loopback, on every supported Python. `tests/connector_host` runs it inside the real agentihooks, at the commit named in `.github/jobs/ci/lint-test/action.yml`, and compares its blocks with those of the adapter. `feature-map.json` lists each behaviour with its tests.

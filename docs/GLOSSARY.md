@@ -69,7 +69,7 @@ Full grammar: `architecture/MARKERS.md`.
 
 **Agent fleet** — pods running `agenticore` image with `BRAIN_URL=http://agentibrain-brain-api.<ns>.svc:8080` set; agentihooks talks to the kernel over HTTP.
 
-**SessionStart** — agentihooks lifecycle event; `brain_adapter` hook calls `/feed` and injects hot arcs into the agent's first turn.
+**SessionStart** — agentihooks lifecycle event; the brain's [connector](CONNECTOR.md), or the `brain_adapter` hook in a home that does not name it, calls `/feed` and gives the agent's first turn its brain context.
 
 **Stop hook** — agentihooks lifecycle event; `brain_writer_hook` parses session output for markers and POSTs them via `/marker`.
 

@@ -149,6 +149,7 @@ def test_uninstall_downs_stack_before_unlinking_profile(tmp_path, monkeypatch):
     ]
 
 
+@pytest.mark.feature("hot-arcs-default")
 def test_install_completes_the_brain_env(install_env, monkeypatch):
     """The bearer gets exactly one home — the brain's own file, which
     agentihooks reads directly. Nothing is projected into ~/.agentihooks."""
@@ -172,7 +173,7 @@ def test_install_completes_the_brain_env(install_env, monkeypatch):
         assert assigned[key] == "true"
     assert assigned["BRAIN_WRITER_MAX_MARKERS"] == "5"
     assert assigned["BRAIN_CHANNEL"] == "brain"
-    assert assigned["BRAIN_HOT_ARCS_TOP_N"] == "10"
+    assert assigned["BRAIN_HOT_ARCS_TOP_N"] == "5"
     assert assigned["BRAIN_HTTP_TIMEOUT"] == "3"
     assert assigned["BRAIN_PAYLOAD_MAX_BYTES"] == "1536"
     assert assigned["BRAIN_REFRESH_TOOL_CALLS"] == "20"

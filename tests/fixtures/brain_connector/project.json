@@ -1,0 +1,54 @@
+{
+ "scope": "project",
+ "project_id": "github.com/example/widgets",
+ "brain_id": "b",
+ "revision": "r1",
+ "arcs": [
+  {
+   "ref": "arc:2026-12-20-widget-hinge",
+   "projects": [
+    "github.com/example/widgets"
+   ],
+   "title": "Widget hinge squeaks under load",
+   "status": "active",
+   "heat": 9,
+   "region": "left"
+  },
+  {
+   "ref": "arc:2026-12-02-widget-paint",
+   "projects": [
+    "github.com/example/widgets"
+   ],
+   "title": "Paint order for the small widgets",
+   "status": "resolved",
+   "heat": 9,
+   "region": "left"
+  },
+  {
+   "ref": "arc:other",
+   "projects": [
+    "github.com/example/other"
+   ],
+   "title": "Of another project",
+   "status": "active"
+  }
+ ],
+ "lessons": [
+  {
+   "ref": "l1",
+   "projects": [
+    "github.com/example/widgets"
+   ],
+   "content": "Oil the hinge before the load test."
+  },
+  {
+   "ref": "l2",
+   "projects": [
+    "github.com/example/other"
+   ],
+   "content": "Of another project."
+  }
+ ],
+ "decisions": [],
+ "signals": []
+}
