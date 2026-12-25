@@ -149,6 +149,22 @@ def test_an_alert_is_told_once_and_again_after_it_closed(
 
 
 @pytest.mark.feature("connector-alert")
+def test_an_open_alert_is_repeated_at_a_later_prompt(
+    api: Api, hosted: Callable[..., Host], monkeypatch
+) -> None:
+    api.answers["/signal"] = fixture("signal.json")
+    brain, event, now = Brain(hosted()), Event(), source.time.time()
+    monkeypatch.setattr(source.time, "time", lambda: now)
+    assert len(brain.prompt(event)) == 1
+    monkeypatch.setattr(source.time, "time", lambda: now + 119)
+    assert brain.prompt(event) == []
+    monkeypatch.setattr(source.time, "time", lambda: now + 120)
+    assert [block.title for block in brain.refresh(event) if block.title == "Disk full"] == []
+    assert len(brain.prompt(event)) == 1
+    assert brain.prompt(event) == []
+
+
+@pytest.mark.feature("connector-alert")
 def test_an_alert_reaches_a_long_run_at_its_refresh(api: Api, hosted: Callable[..., Host]) -> None:
     brain, event = Brain(hosted()), Event()
     brain.start(event)
@@ -323,7 +339,8 @@ def test_an_expired_entry_is_not_told_from_the_kept_answer(
     now = source.time.time()
     monkeypatch.setattr(source.time, "time", lambda: now + 3601)
     said = _messages(Brain(hosted()).start(Event()))
-    assert [message.partition("\n")[0] for message in said] == ["[Operator Intent]"]
+    heads = [message.partition("\n")[0] for message in said]
+    assert heads == ["[Project memory: widgets]", "[Operator Intent]"]
 
 
 @pytest.mark.feature("connector-outage")

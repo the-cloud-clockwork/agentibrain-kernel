@@ -37,7 +37,7 @@ connectors:
 | Event | Text |
 |---|---|
 | Start | Project memory, what the brain finds for the title of the bound swarm task, the feed, an open alert |
-| Prompt | An alert the session has not been told |
+| Prompt | An open alert, again at a later prompt while it stays open, two minutes apart at least |
 | Every `BRAIN_REFRESH_TOOL_CALLS` tool calls | What changed since the session was last told, alerts included |
 | After a compaction | Everything again |
 

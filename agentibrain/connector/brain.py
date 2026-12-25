@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Any, Protocol, TypeVar
@@ -29,7 +30,8 @@ SEVERITIES = {
     "critical": "critical",
     "nuclear": "critical",
 }
-CWD, TOLD, ALERT = "cwd", "told", "alert"
+REPEAT_S = 120
+CWD, TOLD, ALERT, ALERTED = "cwd", "told", "alert", "alerted"
 T = TypeVar("T")
 
 
@@ -66,6 +68,7 @@ class Together:
     """Reads that run side by side, so that a slow brain costs one timeout and not one for each."""
 
     def __init__(self) -> None:
+        self._until = time.monotonic() + TOGETHER_S
         self._pool = ThreadPoolExecutor(6, thread_name_prefix="brain")
         self._reads: dict[str, Any] = {}
 
@@ -73,7 +76,7 @@ class Together:
         self._reads[name] = self._pool.submit(read)
 
     def close(self) -> None:
-        wait(self._reads.values(), timeout=TOGETHER_S)
+        wait(self._reads.values(), timeout=max(0.0, self._until - time.monotonic()))
         self._pool.shutdown(wait=False)
 
     def answer(self, name: str, otherwise: T) -> T:
@@ -114,7 +117,7 @@ class Brain:
         reads = Together()
         reads.ask(ALERT, lambda: [alert.read(settings)])
         reads.close()
-        return self._alerts(event, reads)
+        return self._alerts(event, reads, repeated=True)
 
     def compact(self, event: Event) -> None:
         """Forget what was told, so that all of it is told again; the session stays in its project."""
@@ -152,10 +155,10 @@ class Brain:
         settings = self._settings()
         if not settings.enabled:
             return []
-        found = self._host.project(event.state.get(CWD) or event.cwd)
         reads = Together()
         reads.ask("feed", lambda: feed.read(settings))
         reads.ask(ALERT, lambda: [alert.read(settings)])
+        found = self._host.project(event.state.get(CWD) or event.cwd)
         if found:
             reads.ask("project", lambda: project.read(settings, found))
             reads.ask("plan", self._host.plan)
@@ -176,16 +179,20 @@ class Brain:
                 blocks += self._changed(event, name, entry.content, entry.title, entry.severity)
         return blocks
 
-    def _alerts(self, event: Event, reads: Together) -> list[Any]:
-        """The open signal once; a signal that closed may be told again when it comes back."""
+    def _alerts(self, event: Event, reads: Together, repeated: bool = False) -> list[Any]:
+        """The open signal, *repeated* after a while as long as it stays open."""
         answer: list[alert.Alert | None] = reads.answer(ALERT, [])
         if not answer:
             return []
-        found = answer[0]
+        found, told, now = answer[0], event.state.setdefault(TOLD, {}), time.time()
+        if found is None or (repeated and now - event.state.get(ALERTED, now) >= REPEAT_S):
+            told.pop(ALERT, None)
         if found is None:
-            event.state.get(TOLD, {}).pop(ALERT, None)
             return []
-        return self._changed(event, ALERT, found.text, found.title, found.severity)
+        blocks = self._changed(event, ALERT, found.text, found.title, found.severity)
+        if blocks:
+            event.state[ALERTED] = now
+        return blocks
 
     def _changed(
         self, event: Event, name: str, text: str, title: str = "", severity: str = "info"
