@@ -1,0 +1,4 @@
+{
+  "ci.yml/macos-smoke": "It proves the package on macOS, and no home runner is a Mac.",
+  "publish-pypi.yml/publish": "PyPI's publishing action is built and tested for GitHub's own Ubuntu machine, and it signs the package with an OIDC token of the run."
+}

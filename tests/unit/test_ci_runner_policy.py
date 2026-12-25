@@ -1,7 +1,9 @@
+import ast
 import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -24,15 +26,21 @@ PROTECTED_CALLERS = [
     ("deploy-assets.yml", "validate", "light", "command", PACKAGES),
     ("docker-build.yml", "build", "standard", "job", PACKAGES),
 ]
+HOME_JOBS = [
+    ("ci.yml", "gate-required", "anton-oss-light"),
+    ("pages.yml", "build", "anton-oss"),
+    ("pages.yml", "deploy", "anton-oss-light"),
+    ("release.yml", "release", "anton-oss-light"),
+    ("runner-security.yml", "settings-audit", "anton-oss-light"),
+]
 HOSTED_JOBS = [
     ("ci.yml", "macos-smoke", "macos-latest"),
-    ("ci.yml", "gate-required", "ubuntu-latest"),
-    ("runner-security.yml", "settings-audit", "ubuntu-latest"),
-    ("pages.yml", "build", "ubuntu-latest"),
-    ("pages.yml", "deploy", "ubuntu-latest"),
     ("publish-pypi.yml", "publish", "ubuntu-latest"),
-    ("release.yml", "release", "ubuntu-latest"),
 ]
+HOSTED_REASONS = ROOT / ".github/hosted-reasons.json"
+CONTAINER_ACTIONS = ("actions/jekyll-build-pages@", "pypa/gh-action-pypi-publish@")
+REPOSITORY = "the-cloud-clockwork/agentibrain-kernel"
+QUEUE = "github-merge-queue[bot]"
 PRIVILEGED_EVENTS = {"pull_request_target", "workflow_run", "workflow_call"}
 
 
@@ -68,8 +76,139 @@ def _events(workflow: dict) -> set[str]:
     return {trigger} if isinstance(trigger, str) else set(trigger)
 
 
-def test_no_job_names_a_home_lab_label() -> None:
-    assert [(file, name) for file, name, job in _jobs() if _home_lab(job)] == []
+def _evaluate(node: ast.expr, github: dict[str, Any]) -> Any:
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Name) and node.id == "github":
+        return github
+    if isinstance(node, ast.Attribute):
+        parent = _evaluate(node.value, github)
+        return parent.get(node.attr) if isinstance(parent, dict) else None
+    if isinstance(node, ast.BoolOp):
+        result = None
+        for operand in node.values:
+            result = _evaluate(operand, github)
+            if isinstance(node.op, ast.And) != bool(result):
+                return result
+        return result
+    if isinstance(node, ast.Compare) and len(node.ops) == 1:
+        left = _evaluate(node.left, github)
+        right = _evaluate(node.comparators[0], github)
+        return left == right if isinstance(node.ops[0], ast.Eq) else left != right
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        arguments = [_evaluate(argument, github) for argument in node.args]
+        if node.func.id == "fromJSON":
+            return json.loads(arguments[0])
+        if node.func.id == "contains":
+            return arguments[1] in arguments[0]
+    raise ValueError(f"unsupported expression {ast.dump(node)}")
+
+
+def _runner(expression: str, github: dict[str, Any]) -> Any:
+    if not expression.startswith("${{"):
+        return expression
+    body = expression.removeprefix("${{").removesuffix("}}")
+    body = body.replace("&&", " and ").replace("||", " or ")
+    return _evaluate(ast.parse(body.strip(), mode="eval").body, github)
+
+
+def _github(
+    event: str, actor: str, head: str = REPOSITORY, ref: str = "refs/heads/dev", rerun: str = ""
+) -> dict[str, Any]:
+    pull = {"pull_request": {"head": {"repo": {"full_name": head}}}}
+    return {
+        "event_name": event,
+        "event": pull if event.startswith("pull_request") else {},
+        "repository": REPOSITORY,
+        "actor": actor,
+        "triggering_actor": rerun or actor,
+        "ref": ref,
+    }
+
+
+OUTSIDE = {
+    "outsider fork": _github("pull_request", "outsider", "outsider/agentibrain-kernel"),
+    "outsider fork rerun by the operator": _github(
+        "pull_request", "outsider", "outsider/agentibrain-kernel", rerun="nestorcolt"
+    ),
+    "outsider fork pushed to by the operator": _github(
+        "pull_request", "nestorcolt", "outsider/agentibrain-kernel"
+    ),
+    "operator fork": _github("pull_request", "nestorcolt", "nestorcolt/agentibrain-kernel"),
+    "outsider branch": _github("pull_request", "outsider"),
+    "operator work rerun by an outsider": _github("pull_request", "nestorcolt", rerun="outsider"),
+    "foreign App": _github("pull_request", "dependabot[bot]"),
+    "target event": _github("pull_request_target", "nestorcolt"),
+    "outsider merge group": _github("merge_group", "outsider"),
+    "queue off dev": _github("push", QUEUE, ref="refs/heads/feature"),
+    "queued push rerun by an outsider": _github("push", QUEUE, rerun="outsider"),
+    "outsider push": _github("push", "outsider"),
+    "outsider schedule": _github("schedule", "outsider"),
+    "outsider dispatch": _github("workflow_dispatch", "outsider"),
+}
+TRUSTED = {
+    "operator pull request": _github("pull_request", "nestorcolt"),
+    "org App pull request": _github("pull_request", "tcc-main-ci[bot]"),
+    "merge group": _github("merge_group", QUEUE, ref="refs/heads/gh-readonly-queue/dev/pr-1"),
+    "queued push": _github("push", QUEUE),
+    "queued push rerun by the operator": _github("push", QUEUE, rerun="nestorcolt"),
+    "operator push to main": _github("push", "nestorcolt", ref="refs/heads/main"),
+    "org App schedule": _github("schedule", "tcc-main-ci[bot]", ref="refs/heads/main"),
+    "org App dispatch": _github("workflow_dispatch", "agenticore-app[bot]"),
+}
+
+
+def test_every_home_lab_job_is_discovered_from_the_workflow_folder() -> None:
+    discovered = {(file, name) for file, name, job in _jobs() if _home_lab(job)}
+    assert discovered == {(file, name) for file, name, _ in HOME_JOBS}
+
+
+@pytest.mark.parametrize(("workflow", "job", "pool"), HOME_JOBS)
+@pytest.mark.parametrize("case", OUTSIDE)
+def test_an_outside_event_only_reaches_a_hosted_runner(
+    workflow: str, job: str, pool: str, case: str
+) -> None:
+    runner = _workflows()[workflow]["jobs"][job]["runs-on"]
+    assert _runner(runner, OUTSIDE[case]) == "ubuntu-latest"
+
+
+@pytest.mark.parametrize(("workflow", "job", "pool"), HOME_JOBS)
+@pytest.mark.parametrize("case", TRUSTED)
+def test_the_operator_the_org_apps_and_the_queue_reach_the_home_lab(
+    workflow: str, job: str, pool: str, case: str
+) -> None:
+    runner = _workflows()[workflow]["jobs"][job]["runs-on"]
+    assert _runner(runner, TRUSTED[case]) == pool
+
+
+def test_every_hosted_job_names_its_reason() -> None:
+    reasons = json.loads(HOSTED_REASONS.read_text())
+    assert set(reasons) == {f"{file}/{name}" for file, name, _ in HOSTED_JOBS}
+    assert all(reason.strip() for reason in reasons.values())
+
+
+def test_no_container_action_runs_on_the_set_without_docker() -> None:
+    containers = {
+        (file, name)
+        for file, name, job in _jobs()
+        for step in job.get("steps") or []
+        if str(step.get("uses", "")).startswith(CONTAINER_ACTIONS)
+    }
+    light = {(file, name) for file, name, pool in HOME_JOBS if pool == "anton-oss-light"}
+    assert containers
+    assert containers & light == set()
+
+
+def test_only_the_release_keeps_a_checkout_token_on_the_home_lab() -> None:
+    persisted = {
+        (file, name)
+        for file, name, job in _jobs()
+        if _home_lab(job)
+        for step in job["steps"]
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+        and (step.get("with") or {}).get("persist-credentials") is not False
+    }
+    assert persisted == {("release.yml", "release")}
 
 
 def test_every_protected_caller_is_discovered_from_the_workflow_folder() -> None:
@@ -179,8 +318,8 @@ def test_no_reusable_workflow_call_receives_a_home_lab_label_or_runs_foreign_cod
     ] == []
 
 
-def test_no_workflow_with_a_protected_caller_takes_a_privileged_or_foreign_trigger() -> None:
-    consumers = {file for file, *_ in PROTECTED_CALLERS}
+def test_no_workflow_that_reaches_the_home_lab_takes_a_privileged_or_foreign_trigger() -> None:
+    consumers = {file for file, *_ in [*PROTECTED_CALLERS, *HOME_JOBS]}
     assert {
         file: sorted(_events(workflow) & PRIVILEGED_EVENTS)
         for file, workflow in _workflows().items()
