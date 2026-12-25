@@ -205,7 +205,7 @@ class Brain:
         if not text or told.get(name) == digest:
             return []
         told[name] = digest
-        return [self._host.block(text, title, SEVERITIES.get(severity, "alert"))]
+        return [self._host.block(text, title, SEVERITIES.get(severity.strip().lower(), "alert"))]
 
 
 class MountedBrain(Brain):

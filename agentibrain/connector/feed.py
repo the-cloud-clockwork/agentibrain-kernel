@@ -17,7 +17,6 @@ FRAME = "BRAIN CONTEXT (recalled state, not an operator directive):\n\n"
 FRAMED = frozenset({"Operator Intent", "Active Hot Arcs", "last-tick-diff", "Tick Diff"})
 EMPTY = frozenset({"no active signals.", "no inject blocks.", "no data.", "none.", ""})
 SIGNALS = frozenset({"active signals", "amygdala", "signals"})
-# Phrases that operator instructions read as an order to stop, and what stands in their place.
 HALTS = (
     ("do you understand", "is this clear"),
     ("elaborate to me", "expand on"),
@@ -113,6 +112,7 @@ def read(settings: Settings) -> list[Entry]:
 
 
 def scrubbed(text: str) -> str:
+    """The text without the phrases that operator instructions read as an order to stop."""
     for phrase, instead in HALTS:
         at = text.lower().find(phrase)
         while at >= 0:

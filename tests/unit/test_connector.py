@@ -149,6 +149,24 @@ def test_an_alert_is_told_once_and_again_after_it_closed(
 
 
 @pytest.mark.feature("connector-alert")
+@pytest.mark.parametrize(
+    ("given", "told"),
+    [
+        ("nuclear", "critical"),
+        ("Critical", "critical"),
+        ("warning", "alert"),
+        ("made up", "alert"),
+        ("resolved", "info"),
+    ],
+)
+def test_every_severity_has_its_place_in_the_contract(
+    api: Api, hosted: Callable[..., Host], given: str, told: str
+) -> None:
+    api.answers["/signal"] = fixture("signal.json") | {"severity": given}
+    assert [block.severity for block in Brain(hosted()).prompt(Event())] == [told]
+
+
+@pytest.mark.feature("connector-alert")
 def test_an_open_alert_is_repeated_at_a_later_prompt(
     api: Api, hosted: Callable[..., Host], monkeypatch
 ) -> None:

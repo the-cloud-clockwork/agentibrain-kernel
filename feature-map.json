@@ -20,6 +20,7 @@
       "seam": "feed and prompt events to connector blocks",
       "tests": [
         "tests/unit/test_connector.py::test_an_alert_is_told_once_and_again_after_it_closed",
+        "tests/unit/test_connector.py::test_every_severity_has_its_place_in_the_contract",
         "tests/unit/test_connector.py::test_an_open_alert_is_repeated_at_a_later_prompt",
         "tests/unit/test_connector.py::test_an_alert_reaches_a_long_run_at_its_refresh",
         "tests/unit/test_connector.py::test_a_brain_that_is_away_does_not_close_an_alert",
