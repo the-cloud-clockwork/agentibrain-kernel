@@ -217,6 +217,19 @@ def test_the_kernel_calls_the_executor() -> None:
     assert _pools()
 
 
+def test_every_home_lab_job_chooses_its_runner_as_the_shared_gate_renders_it(
+    trust: ModuleType,
+) -> None:
+    runners = {
+        f"{path.name}/{name}": job["runs-on"]
+        for path in sorted(WORKFLOWS.glob("*.y*ml"))
+        for name, job in yaml.safe_load(path.read_text())["jobs"].items()
+        if "anton" in str(job.get("runs-on", ""))
+    }
+    assert runners
+    assert set(runners.values()) <= {trust.home("light"), trust.home("standard")}
+
+
 def test_the_dispatcher_runs_the_steps_the_executor_generator_renders() -> None:
     root = WORKFLOWS.parents[1]
     program = (
