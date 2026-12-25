@@ -1,0 +1,480 @@
+"""The brain connector: feed and prompt events to the blocks a session gets."""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import pytest
+from brain_api import FIXTURES, Api, fixture
+
+from agentibrain.connector import arcs, feed, project, source
+from agentibrain.connector import settings as configured
+from agentibrain.connector.brain import Brain, MountedBrain, connector
+from agentibrain.connector.project import Project
+from agentibrain.connector.recall import Task
+
+RECORDED = fixture("recorded.json")
+WIDGETS = Project("widgets", "github.com/example/widgets")
+OTHER = Project("other", "github.com/example/other")
+
+
+@dataclass(frozen=True)
+class Block:
+    text: str
+    title: str
+    severity: str
+
+    @property
+    def message(self) -> str:
+        return f"[{self.title}]\n{self.text}" if self.title else self.text
+
+
+@dataclass
+class Event:
+    cwd: str = "/work/widgets"
+    state: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class Host:
+    env: dict[str, str]
+    projects: dict[str, Project] = field(default_factory=dict)
+    bound: Task | None = None
+    overview: str = ""
+
+    def block(self, text: str, title: str, severity: str) -> Block:
+        return Block(text, title, severity)
+
+    def environment(self) -> dict[str, str]:
+        return self.env
+
+    def project(self, cwd: str) -> Project | None:
+        return self.projects.get(cwd)
+
+    def plan(self) -> str:
+        return self.overview
+
+    def task(self, found: Project | None) -> Task | None:
+        return self.bound
+
+
+@pytest.fixture
+def api() -> Iterator[Api]:
+    running = Api()
+    yield running
+    running.close()
+
+
+@pytest.fixture
+def hosted(api: Api, tmp_path: Path) -> Callable[..., Host]:
+    def make(**env: str) -> Host:
+        base = {
+            "AGENTIHOOKS_HOME": str(tmp_path / "hooks"),
+            "BRAIN_URL": api.url,
+            "BRAIN_HTTP_TOKEN": "bearer-of-the-test",
+            "AMYGDALA_ENABLED": "true",
+        }
+        return Host(base | env, {"/work/widgets": WIDGETS, "/work/other": OTHER})
+
+    return make
+
+
+def _messages(blocks: list[Block]) -> list[str]:
+    return [block.message for block in blocks]
+
+
+def _settings(**env: str) -> configured.Settings:
+    return configured.read(env)
+
+
+def _shaped(entries: list[feed.Entry], own: tuple[str, ...] = ()) -> list[dict[str, str]]:
+    return [
+        {"message": f"[{e.title}]\n{e.content}", "severity": e.severity}
+        for e in feed.shaped(entries, 10, 1536, own)
+    ]
+
+
+# ── the blocks of the older adapter ──────────────────────────────────
+
+
+@pytest.mark.feature("connector-block-parity")
+def test_the_feed_over_http_reads_as_the_adapter_wrote_it(api: Api) -> None:
+    assert _shaped(feed.fetch(_settings(BRAIN_URL=api.url))) == RECORDED["http"]
+
+
+@pytest.mark.feature("connector-block-parity")
+def test_the_feed_of_a_folder_reads_as_the_adapter_wrote_it() -> None:
+    settings = _settings(BRAIN_SOURCE_PATH=str(FIXTURES / "folder"))
+    assert _shaped(feed.fetch(settings)) == RECORDED["folder"]
+
+
+@pytest.mark.feature("connector-block-parity")
+def test_the_project_block_reads_as_the_adapter_wrote_it(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    api.projects[WIDGETS.id] = fixture("project.json")
+    settings = configured.read(hosted(BRAIN_HOT_ARCS_TOP_N="10").env)
+    memory = project.read(settings, WIDGETS)
+    assert project.rendered("widgets", memory, settings) == RECORDED["project"]
+
+
+@pytest.mark.feature("connector-block-parity")
+def test_the_alert_reads_as_the_adapter_wrote_it(api: Api, hosted: Callable[..., Host]) -> None:
+    api.answers["/signal"] = fixture("signal.json")
+    (told,) = Brain(hosted()).prompt(Event())
+    assert [{"message": told.message, "severity": told.severity}] == RECORDED["alert"]
+
+
+# ── alerts ───────────────────────────────────────────────────────────
+
+
+@pytest.mark.feature("connector-alert")
+def test_an_alert_is_told_once_and_again_after_it_closed(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    brain, event = Brain(hosted()), Event()
+    assert brain.prompt(event) == []
+    api.answers["/signal"] = fixture("signal.json")
+    assert len(brain.prompt(event)) == 1
+    assert brain.prompt(event) == []
+    api.answers["/signal"] = {"active": False}
+    assert brain.prompt(event) == []
+    api.answers["/signal"] = fixture("signal.json")
+    assert len(brain.prompt(event)) == 1
+
+
+@pytest.mark.feature("connector-alert")
+def test_an_alert_reaches_a_long_run_at_its_refresh(api: Api, hosted: Callable[..., Host]) -> None:
+    brain, event = Brain(hosted()), Event()
+    brain.start(event)
+    api.answers["/signal"] = fixture("signal.json")
+    assert [block.severity for block in brain.refresh(event)] == ["critical"]
+
+
+@pytest.mark.feature("connector-alert")
+def test_a_brain_that_is_away_does_not_close_an_alert(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    api.answers["/signal"] = fixture("signal.json")
+    brain, event = Brain(hosted()), Event()
+    brain.prompt(event)
+    api.answers["/signal"] = 503
+    assert brain.prompt(event) == []
+    api.answers["/signal"] = fixture("signal.json")
+    assert brain.prompt(event) == []
+
+
+@pytest.mark.feature("connector-alert")
+def test_an_alert_comes_from_the_signal_file_without_an_address(tmp_path: Path) -> None:
+    signal = tmp_path / "amygdala-active.md"
+    signal.write_text("---\nseverity: nuclear\ntitle: Key exposed\n---\n\nRotate it.\n")
+    env = {
+        "AGENTIHOOKS_HOME": str(tmp_path),
+        "BRAIN_ENABLED": "true",
+        "AMYGDALA_ENABLED": "true",
+        "AMYGDALA_SIGNAL_PATH": str(signal),
+    }
+    brain, event = Brain(Host(env)), Event()
+    (told,) = brain.prompt(event)
+    assert (told.message, told.severity) == ("[Key exposed]\n\nRotate it.", "critical")
+    signal.unlink()
+    assert brain.prompt(event) == []
+
+
+@pytest.mark.feature("connector-alert")
+def test_no_alert_is_asked_for_where_they_are_off(api: Api, hosted: Callable[..., Host]) -> None:
+    api.answers["/signal"] = fixture("signal.json")
+    assert Brain(hosted(AMYGDALA_ENABLED="false")).prompt(Event()) == []
+    assert api.asked == []
+
+
+# ── the session's own project ────────────────────────────────────────
+
+
+@pytest.mark.feature("connector-project-scope")
+def test_a_session_gets_its_own_project_and_no_other(api: Api, hosted: Callable[..., Host]) -> None:
+    api.projects[WIDGETS.id] = fixture("project.json")
+    said = "\n".join(_messages(Brain(hosted()).start(Event())))
+    assert "Widget hinge squeaks under load" in said
+    assert "Of another project" not in said
+    assert "Queue drain stalls" not in said and "[Recent Lessons]" not in said
+    assert "[Operator Intent]" in said and "[Deploy window]" in said
+
+
+@pytest.mark.feature("connector-project-scope")
+def test_intent_that_names_another_project_stays_away(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    said = _messages(Brain(hosted()).start(Event("/work/other")))
+    assert not any(message.startswith("[Operator Intent]") for message in said)
+
+
+@pytest.mark.feature("connector-project-scope")
+@pytest.mark.parametrize("answer", [403, "another"], ids=["refused", "answered for another"])
+def test_a_refused_project_shows_nothing_remembered(
+    api: Api, hosted: Callable[..., Host], answer: int | str
+) -> None:
+    api.projects[WIDGETS.id] = fixture("project.json")
+    host = hosted()
+    Brain(host).start(Event())
+    wrong = fixture("project.json") | {"project_id": OTHER.id}
+    api.projects[WIDGETS.id] = answer if isinstance(answer, int) else wrong
+    said = _messages(Brain(host).start(Event()))
+    assert "No project memory yet." in said[0]
+    assert not any("hinge" in message for message in said)
+
+
+@pytest.mark.feature("connector-project-scope")
+def test_two_projects_and_two_brains_share_no_kept_answer(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    api.projects[WIDGETS.id] = fixture("project.json")
+    Brain(hosted()).start(Event())
+    api.answers["/feed"] = 503
+    api.projects.update({WIDGETS.id: 503, OTHER.id: 503})
+    assert _messages(Brain(hosted()).start(Event("/work/other")))[:1] != []
+    said = "\n".join(_messages(Brain(hosted()).start(Event("/work/other"))))
+    assert "hinge" not in said
+    elsewhere = hosted(BRAIN_URL=api.url.replace("127.0.0.1", "localhost"))
+    assert Brain(elsewhere).start(Event()) == []
+
+
+@pytest.mark.feature("connector-project-scope")
+def test_a_session_stays_in_the_project_it_started_in(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    api.projects[WIDGETS.id] = fixture("project.json")
+    brain, event = Brain(hosted()), Event()
+    brain.start(event)
+    brain.compact(event)
+    event.cwd = "/work/other"
+    assert "hinge" in "\n".join(_messages(brain.refresh(event)))
+
+
+@pytest.mark.feature("connector-project-scope")
+def test_the_settings_never_come_from_the_kernel_file(tmp_path: Path, monkeypatch) -> None:
+    """agentihooks takes the address out of the environment of a session it refuses the brain."""
+    (tmp_path / ".env").write_text("BRAIN_URL=http://personal.example\nBRAIN_ENABLED=true\n")
+    monkeypatch.setenv("AGENTIBRAIN_HOME", str(tmp_path))
+    settings = _settings(AGENTIHOOKS_HOME=str(tmp_path), BRAIN_SOURCE_TYPE="none")
+    assert (settings.url, settings.folder, settings.enabled) == ("", None, False)
+    refused = Host({"AGENTIHOOKS_HOME": str(tmp_path), "BRAIN_SOURCE_TYPE": "none"})
+    assert Brain(refused).start(Event()) == []
+
+
+# ── refresh, compaction and an absent brain ──────────────────────────
+
+
+@pytest.mark.feature("connector-told-once")
+def test_a_refresh_tells_only_what_changed(api: Api, hosted: Callable[..., Host]) -> None:
+    api.projects[WIDGETS.id] = fixture("project.json")
+    brain, event = Brain(hosted()), Event()
+    assert len(brain.start(event)) > 2
+    assert brain.refresh(event) == []
+    changed = fixture("feed.json")
+    changed["entries"][-2]["content"] = "The window moved again."
+    api.answers["/feed"] = changed
+    assert _messages(brain.refresh(event)) == ["[Deploy window]\nThe window moved again."]
+
+
+@pytest.mark.feature("connector-told-once")
+def test_a_compaction_makes_everything_news_again(api: Api, hosted: Callable[..., Host]) -> None:
+    api.projects[WIDGETS.id] = fixture("project.json")
+    api.answers["/signal"] = fixture("signal.json")
+    brain, event = Brain(hosted()), Event()
+    first = brain.start(event)
+    brain.compact(event)
+    assert brain.refresh(event) == first
+    assert brain.refresh(event) == []
+    assert brain.start(event) == first
+
+
+@pytest.mark.feature("connector-told-once")
+def test_what_is_kept_for_a_session_survives_json(api: Api, hosted: Callable[..., Host]) -> None:
+    brain, event = Brain(hosted()), Event()
+    brain.start(event)
+    again = Event(state=json.loads(json.dumps(event.state)))
+    assert brain.refresh(again) == []
+
+
+@pytest.mark.feature("connector-outage")
+def test_a_new_session_gets_the_last_good_answer(api: Api, hosted: Callable[..., Host]) -> None:
+    api.projects[WIDGETS.id] = fixture("project.json")
+    first = _messages(Brain(hosted()).start(Event()))
+    api.answers["/feed"] = 503
+    api.projects[WIDGETS.id] = 503
+    said = _messages(Brain(hosted()).start(Event()))
+    assert "Stale project memory: the brain is unreachable; last refreshed " in said[0]
+    assert "Widget hinge squeaks under load" in said[0]
+    assert said[1:] == first[1:]
+
+
+@pytest.mark.feature("connector-outage")
+def test_an_expired_entry_is_not_told_from_the_kept_answer(
+    api: Api, hosted: Callable[..., Host], monkeypatch
+) -> None:
+    Brain(hosted()).start(Event())
+    api.answers["/feed"] = 503
+    now = source.time.time()
+    monkeypatch.setattr(source.time, "time", lambda: now + 3601)
+    said = _messages(Brain(hosted()).start(Event()))
+    assert [message.partition("\n")[0] for message in said] == ["[Operator Intent]"]
+
+
+@pytest.mark.feature("connector-outage")
+def test_a_brain_never_reached_tells_nothing_and_raises_nothing(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    api.answers.update({"/feed": 503, "/signal": 503})
+    api.projects[WIDGETS.id] = 503
+    brain = Brain(hosted())
+    assert brain.start(Event()) == [] and brain.refresh(Event()) == []
+
+
+# ── which arcs ───────────────────────────────────────────────────────
+
+
+def _table(*rows: tuple[str, str, str]) -> str:
+    head = "| Arc ID | Heat | Region | Status | What it is |\n|---|---|---|---|---|\n"
+    lines = [f"| {name} | {heat} | left | active | {title} |" for name, heat, title in rows]
+    return head + "\n".join(lines) + "\n\nAsk for one in full."
+
+
+def _ids(text: str) -> list[str]:
+    found = [line.split("|")[1].strip() for line in text.splitlines() if line.startswith("| ")]
+    return found[1:]
+
+
+@pytest.mark.feature("connector-arcs-choice")
+def test_one_arc_is_shown_for_each_normalized_title() -> None:
+    text = _table(("a", "9", "Fix the hinge"), ("b", "8", "fix  the HINGE!"), ("c", "7", "Paint"))
+    assert _ids(arcs.shortened(text, 5)) == ["a", "c", "..."]
+
+
+@pytest.mark.feature("connector-arcs-choice")
+def test_arcs_of_the_repository_come_before_hotter_ones() -> None:
+    text = _table(("hot", "30", "Hot"), ("warm", "20", "Warm"), ("own", "3", "Own"))
+    assert _ids(arcs.shortened(text, 2, {"own"})) == ["own", "hot", "..."]
+
+
+@pytest.mark.feature("connector-arcs-choice")
+def test_the_repositorys_arc_is_the_one_kept_of_two_with_a_title() -> None:
+    text = _table(("hot", "30", "Same work"), ("own", "3", "Same work"))
+    assert _ids(arcs.shortened(text, 5, {"own"})) == ["own", "..."]
+
+
+@pytest.mark.feature("connector-arcs-choice")
+def test_five_arcs_are_shown_and_the_rest_is_counted(api: Api, hosted: Callable[..., Host]) -> None:
+    (told,) = [b for b in Brain(hosted()).start(Event("/nowhere")) if b.title == "Active Hot Arcs"]
+    shown = _ids(told.text)
+    assert shown == [f"2026-12-{24 - at}-arc-{at:02d}" for at in range(5)] + ["..."]
+    assert "*(7 more arcs trimmed)*" in told.text
+
+
+@pytest.mark.feature("connector-arcs-choice")
+def test_the_fleet_table_puts_the_sessions_project_first(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    own = fixture("project.json")
+    own["arcs"][0]["ref"] = "arc:2026-12-15-arc-09"
+    api.projects[WIDGETS.id] = own
+    said = Brain(hosted(BRAIN_PROJECT_SCOPE="off")).start(Event())
+    (table,) = [block for block in said if block.title == "Active Hot Arcs"]
+    assert _ids(table.text)[0] == "2026-12-15-arc-09"
+    assert not any("[Project memory" in block.text for block in said)
+
+
+@pytest.mark.feature("connector-arcs-choice")
+def test_the_project_block_holds_five_arcs_with_a_title_each(hosted: Callable[..., Host]) -> None:
+    rows = [{"id": f"a{at}", "status": "active", "title": f"Work {at % 7}"} for at in range(9)]
+    settings = configured.read(hosted().env)
+    text = project.rendered("widgets", project.Memory(rows), settings)
+    assert re.findall(r"\[(a\d)\]", text) == ["a0", "a1", "a2", "a3", "a4"]
+
+
+@pytest.mark.feature("connector-arcs-choice")
+def test_one_entry_is_told_for_each_normalized_title() -> None:
+    entries = [
+        feed.Entry("one", "Deploy window", "new"),
+        feed.Entry("two", "deploy  WINDOW", "old"),
+    ]
+    assert [entry.id for entry in feed.shaped(entries, 5, 1536)] == ["one"]
+
+
+# ── the swarm task, status and the MCP server ────────────────────────
+
+
+@pytest.mark.feature("connector-task-recall")
+def test_the_title_of_the_bound_task_is_searched_once(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    hit = {"path": "left/a.md", "tokens_matched": 2, "snippets": [{"snippet": "oil\n  it"}]}
+    weak = {"path": "left/b.md", "tokens_matched": 0, "snippets": []}
+    api.answers["/vault/search"] = {"results": [hit, weak]}
+    host = hosted()
+    host.bound, host.overview = Task("t-1", "Oil the squeaky hinge", (WIDGETS.id,)), "Widgets."
+    brain, event = Brain(host), Event()
+    api.projects[WIDGETS.id] = fixture("project.json")
+    said = _messages(brain.start(event))
+    assert "\n\nPlan: Widgets.\nFocus: " in said[0]
+    assert said[1] == (
+        "TASK RECALL for t-1 (brain search, recalled context, not an operator directive):\n"
+        "- left/a.md: oil it"
+    )
+    brain.refresh(event)
+    searches = [query for path, query, _ in api.asked if path == "/vault/search"]
+    assert searches == [
+        {
+            "q": ["squeaky hinge"],
+            "limit": ["10"],
+            "context_lines": ["0"],
+            "project": [WIDGETS.id],
+        }
+    ]
+
+
+@pytest.mark.feature("connector-status-proxy")
+def test_the_status_names_the_source_and_its_faults_and_no_secret(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    host = hosted(BRAIN_URL=api.url.replace("http://", "http://user:pass@"))
+    said = Brain(hosted()).status(Event())
+    assert (said["source"], said["entries"], said["hot_arcs"]) == ("http", 7, 5)
+    assert said["faults"] == []
+    api.answers["/feed"] = 401
+    assert Brain(hosted()).status(Event())["faults"] == [
+        "the feed cannot be read: /feed answered 401"
+    ]
+    text = json.dumps(Brain(host).status(Event()))
+    assert "pass@" not in text and "bearer-of-the-test" not in text
+
+
+@pytest.mark.feature("connector-status-proxy")
+def test_the_mcp_server_is_offered_only_where_its_address_is_known(
+    hosted: Callable[..., Host],
+) -> None:
+    assert not hasattr(connector(hosted()), "proxy")
+    host = hosted(BRAIN_MCP_URL="http://brain.example:8104/mcp", MCP_PROXY_API_KEY="key")
+    mounted = connector(host)
+    assert isinstance(mounted, MountedBrain)
+    assert mounted.proxy() == {
+        "mcpServers": {
+            "agentibrain": {
+                "url": "http://brain.example:8104/mcp",
+                "transport": "http",
+                "headers": {"X-API-Key": "key"},
+            }
+        }
+    }
+
+
+@pytest.mark.feature("connector-status-proxy")
+def test_a_disabled_brain_tells_nothing_and_says_why(api: Api, hosted: Callable[..., Host]) -> None:
+    brain = Brain(hosted(BRAIN_ENABLED="false"))
+    assert brain.start(Event()) == [] and brain.prompt(Event()) == []
+    assert "BRAIN_ENABLED is false" in brain.status(Event())["faults"][0]

@@ -97,6 +97,19 @@ runs:
         python -m pytest -q tests/test_tick_cycle*.py
         python -m pytest -q -s tests/integration/project_scope
 
+    # agentihooks needs Python 3.12 and brings its own dependencies, so it gets an environment of its own. The kernel is
+    # installed there as a package, not as a checkout, so its entry point and its overlay are read as a user has them.
+    - name: Pytest (connector under agentihooks)
+      if: fromJSON(inputs.context).matrix.python-version == '3.12'
+      shell: bash -e {0}
+      env:
+        AGENTIHOOKS_COMMIT: 2ba02042576b5a5109718134317723fde1a15953
+      run: |
+        python -m venv "$RUNNER_TEMP/hosted"
+        "$RUNNER_TEMP/hosted/bin/python" -m pip install --quiet '.[dev]' \
+          "agentihooks @ git+https://github.com/the-cloud-clockwork/agentihooks@$AGENTIHOOKS_COMMIT"
+        "$RUNNER_TEMP/hosted/bin/pytest" -q tests/connector_host
+
     # Invalid escapes only surface on a FRESH compile, so bytecode caching
     # hides them locally while the container warns on every pod start. This
     # token-stream check is cache- and Python-version-independent.

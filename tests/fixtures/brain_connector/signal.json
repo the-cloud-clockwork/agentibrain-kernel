@@ -1,0 +1,6 @@
+{
+ "active": true,
+ "severity": "critical",
+ "title": "Disk full",
+ "content": "publisher-0 has no room left."
+}
