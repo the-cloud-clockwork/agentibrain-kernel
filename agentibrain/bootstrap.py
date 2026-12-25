@@ -124,6 +124,8 @@ PROGRAM_ENV_DEFAULTS = {
     "KB_WORKER_TOKENS": "",
     "LITELLM_KEY": "",
     "LITELLM_URL": "",
+    "MCP_PROXY_PORT": "8080",
+    "MCP_PROXY_STATELESS": "true",
     "OBSIDIAN_READER_TOKEN": "",
     "OBSIDIAN_READER_URL": "http://agentibrain-brain-api:8080",
     "POSTGRES_URL": "",
