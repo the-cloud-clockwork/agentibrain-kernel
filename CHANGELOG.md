@@ -48,7 +48,7 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 - **The kernel's own builds run on the home lab, all but two jobs.** `Gate — Required`, both
   Pages jobs, the release and the repository security audit choose their runner by the event,
-  as every agentihooks job does: a push, schedule, dispatch, merge group or pull request of this
+  with the expression agentihooks uses: a push, schedule, dispatch, merge group or pull request of this
   repository by the operator or the organization Apps gets a home lab runner, and every outside
   event gets `ubuntu-latest`. The macOS smoke test and the PyPI upload stay on GitHub's
   machines; `.github/hosted-reasons.json` says why.

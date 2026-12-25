@@ -318,8 +318,8 @@ def test_no_reusable_workflow_call_receives_a_home_lab_label_or_runs_foreign_cod
     ] == []
 
 
-def test_no_workflow_with_a_protected_caller_takes_a_privileged_or_foreign_trigger() -> None:
-    consumers = {file for file, *_ in PROTECTED_CALLERS}
+def test_no_workflow_that_reaches_the_home_lab_takes_a_privileged_or_foreign_trigger() -> None:
+    consumers = {file for file, *_ in [*PROTECTED_CALLERS, *HOME_JOBS]}
     assert {
         file: sorted(_events(workflow) & PRIVILEGED_EVENTS)
         for file, workflow in _workflows().items()
