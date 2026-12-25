@@ -283,7 +283,42 @@ def test_the_settings_never_come_from_the_kernel_file(tmp_path: Path, monkeypatc
     assert Brain(refused).start(Event()) == []
 
 
+@pytest.mark.feature("connector-project-scope")
+@pytest.mark.parametrize(
+    ("value", "scoped"),
+    [
+        ("", True),
+        ("strict", True),
+        ("Strict", True),
+        ("none", True),
+        ("off", False),
+        (" Off ", False),
+    ],
+)
+def test_only_the_word_off_lifts_the_project_scope(value: str, scoped: bool) -> None:
+    assert _settings(BRAIN_PROJECT_SCOPE=value).scoped is scoped
+
+
 # ── refresh, compaction and an absent brain ──────────────────────────
+
+
+@pytest.mark.feature("connector-outage")
+def test_an_odd_answer_costs_its_own_entry_and_not_the_feed(
+    api: Api, hosted: Callable[..., Host]
+) -> None:
+    whole = {"id": "one", "title": "One", "content": "Told.", "priority": float("inf")}
+    api.answers["/feed"] = {"hot_arcs": 3, "inject_blocks": None, "entries": ["text", whole]}
+    assert "[One]\nTold." in _messages(Brain(hosted()).start(Event()))
+    api.answers["/feed"] = {"entries": 3}
+    said = Brain(hosted()).status(Event())
+    assert said["faults"] == ["the feed cannot be read: /feed answered no feed"]
+
+
+@pytest.mark.feature("connector-arcs-choice")
+def test_a_size_of_zero_cuts_no_text(api: Api, hosted: Callable[..., Host]) -> None:
+    api.projects[WIDGETS.id] = fixture("project.json")
+    said = _messages(Brain(hosted(BRAIN_PAYLOAD_MAX_BYTES="0")).start(Event("/work/widgets")))
+    assert said[0] == RECORDED["project"]
 
 
 @pytest.mark.feature("connector-told-once")

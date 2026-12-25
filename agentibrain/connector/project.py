@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -14,9 +13,7 @@ from agentibrain.connector.settings import Settings
 from agentibrain.connector.source import Refused, Unavailable
 
 UNKNOWN = "unknown"
-STRICT, OFF = "strict", "off"
-OF_ONE_PROJECT = ("hot-arcs", "lessons")
-INTENT = "operator-intent"
+HOT_ARCS, LESSONS, INTENT = "hot-arcs", "lessons", "operator-intent"
 
 
 @dataclass(frozen=True)
@@ -89,19 +86,14 @@ def rendered(name: str, memory: Memory, settings: Settings, plan: str = "") -> s
     if not shown and not memory.lessons:
         lines.append("No project memory yet.")
     text = f"[Project memory: {name}]\n{FRAME}" + "\n".join(lines)
-    return text.encode()[: max(0, settings.entry_size)].decode(errors="ignore")
+    size = settings.entry_size
+    return text.encode()[:size].decode(errors="ignore") if size > 0 else text
 
 
-def admits(project: Project | None, scope: str, entry: Entry) -> bool:
-    """Whether a session of this project may read the entry: arcs and lessons of the fleet name no project, so with a
-    project of its own a session gets them from that project's memory only."""
-    if project is None or scope != STRICT:
-        return True
+def admits(project: Project, entry: Entry) -> bool:
+    """Whether a session of this project may read the entry. The fleet's arcs and lessons name no project, so the
+    session gets these from its project's memory only."""
     if entry.id == INTENT:
         word = rf"(?<![\w-]){re.escape(project.name)}(?![\w-])"
         return bool(re.search(word, entry.content, re.IGNORECASE))
-    return not entry.id.startswith(OF_ONE_PROJECT[0]) and entry.id != OF_ONE_PROJECT[1]
-
-
-def admitted(project: Project | None, scope: str, entries: Iterable[Entry]) -> list[Entry]:
-    return [entry for entry in entries if admits(project, scope, entry)]
+    return entry.id != LESSONS and not entry.id.startswith(HOT_ARCS)

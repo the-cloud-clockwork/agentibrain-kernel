@@ -16,10 +16,11 @@
     {
       "id": "connector-alert",
       "origin": "operator",
-      "behaviour": "An open signal is told once per session at its next prompt or refresh, and again when it closed and came back.",
+      "behaviour": "An open signal is told at a session's next prompt or refresh, repeated at later prompts two minutes apart, and told again when it closed and came back.",
       "seam": "feed and prompt events to connector blocks",
       "tests": [
         "tests/unit/test_connector.py::test_an_alert_is_told_once_and_again_after_it_closed",
+        "tests/unit/test_connector.py::test_an_open_alert_is_repeated_at_a_later_prompt",
         "tests/unit/test_connector.py::test_an_alert_reaches_a_long_run_at_its_refresh",
         "tests/unit/test_connector.py::test_a_brain_that_is_away_does_not_close_an_alert",
         "tests/unit/test_connector.py::test_an_alert_comes_from_the_signal_file_without_an_address",
@@ -37,7 +38,8 @@
         "tests/unit/test_connector.py::test_a_refused_project_shows_nothing_remembered",
         "tests/unit/test_connector.py::test_two_projects_and_two_brains_share_no_kept_answer",
         "tests/unit/test_connector.py::test_a_session_stays_in_the_project_it_started_in",
-        "tests/unit/test_connector.py::test_the_settings_never_come_from_the_kernel_file"
+        "tests/unit/test_connector.py::test_the_settings_never_come_from_the_kernel_file",
+        "tests/unit/test_connector.py::test_only_the_word_off_lifts_the_project_scope"
       ]
     },
     {
@@ -57,6 +59,7 @@
       "behaviour": "While the brain is away a new session gets the last good answer, marked as stale and without expired entries.",
       "seam": "feed and prompt events to connector blocks",
       "tests": [
+        "tests/unit/test_connector.py::test_an_odd_answer_costs_its_own_entry_and_not_the_feed",
         "tests/unit/test_connector.py::test_a_new_session_gets_the_last_good_answer",
         "tests/unit/test_connector.py::test_an_expired_entry_is_not_told_from_the_kept_answer",
         "tests/unit/test_connector.py::test_a_brain_never_reached_tells_nothing_and_raises_nothing"
@@ -68,6 +71,7 @@
       "behaviour": "One entry per normalized title, arcs of the session's repository before hotter ones, five arcs.",
       "seam": "feed and prompt events to connector blocks",
       "tests": [
+        "tests/unit/test_connector.py::test_a_size_of_zero_cuts_no_text",
         "tests/unit/test_connector.py::test_one_arc_is_shown_for_each_normalized_title",
         "tests/unit/test_connector.py::test_arcs_of_the_repository_come_before_hotter_ones",
         "tests/unit/test_connector.py::test_the_repositorys_arc_is_the_one_kept_of_two_with_a_title",

@@ -43,7 +43,7 @@ class Entry:
 def _number(value: object, default: int) -> int:
     try:
         return int(value)  # type: ignore[call-overload]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -83,10 +83,11 @@ def _from_folder(folder: Path) -> list[Entry]:
 
 def _from_api(settings: Settings) -> list[Entry]:
     answer = source.get(settings, "/feed")
-    if not any(bucket in answer for bucket in BUCKETS):
+    given = [answer[bucket] for bucket in BUCKETS if isinstance(answer.get(bucket), list)]
+    if not given:
         raise Unavailable("/feed answered no feed")
     found: dict[str, Entry] = {}
-    for item in (item for bucket in BUCKETS for item in answer.get(bucket) or []):
+    for item in (item for bucket in given for item in bucket):
         if not isinstance(item, dict):
             continue
         name = str(item.get("id") or item.get("title") or "")

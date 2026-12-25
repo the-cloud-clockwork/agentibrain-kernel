@@ -27,7 +27,7 @@ class Settings:
     every: int
     alerts: bool
     signal_file: Path | None
-    scope: str
+    scoped: bool
     stale_after: float
     mcp_url: str
     mcp_key: str
@@ -66,7 +66,7 @@ def read(env: Mapping[str, str]) -> Settings:
         every=max(1, int(value("BRAIN_REFRESH_TOOL_CALLS"))),
         alerts=_on(env.get("AMYGDALA_ENABLED", "false")),
         signal_file=Path(signal).expanduser() if signal else None,
-        scope=env.get("BRAIN_PROJECT_SCOPE") or "strict",
+        scoped=env.get("BRAIN_PROJECT_SCOPE", "").strip().lower() != "off",
         stale_after=float(env.get("BRAIN_PROJECT_MEMORY_STALE_SECONDS") or 86_400),
         mcp_url=env.get("BRAIN_MCP_URL", "").strip(),
         mcp_key=env.get("MCP_PROXY_API_KEY", ""),

@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 from agentibrain.connector import alert, feed, project, recall
 from agentibrain.connector import settings as configured
 from agentibrain.connector.feed import Entry
-from agentibrain.connector.project import OFF, Memory, Project
+from agentibrain.connector.project import Memory, Project
 from agentibrain.connector.recall import Task
 from agentibrain.connector.settings import Settings
 from agentibrain.connector.source import Refused, Unavailable
@@ -145,7 +145,7 @@ class Brain:
             "entries": len(entries),
             "hot_arcs": settings.arcs,
             "refresh_tool_calls": settings.every,
-            "project_scope": settings.scope,
+            "project_scope": "strict" if settings.scoped else "off",
             "alerts": settings.alerts,
             "mcp": _place(settings.mcp_url),
             "faults": faults,
@@ -167,11 +167,13 @@ class Brain:
         reads.close()
         blocks = self._alerts(event, reads)
         memory: Memory | None = reads.answer("project", None)
-        if found and memory is not None and settings.scope != OFF:
+        if found and memory is not None and settings.scoped:
             text = project.rendered(found.name, memory, settings, reads.answer("plan", ""))
             blocks += self._changed(event, "project", text)
         blocks += self._changed(event, "recall", reads.answer("recall", ""))
-        entries = project.admitted(found, settings.scope, reads.answer("feed", []))
+        entries: list[Entry] = reads.answer("feed", [])
+        if found and settings.scoped:
+            entries = [entry for entry in entries if project.admits(found, entry)]
         own = memory.own if memory else frozenset()
         for entry in feed.shaped(entries, settings.arcs, settings.entry_size, own):
             if not entry.empty:

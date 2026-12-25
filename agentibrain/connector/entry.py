@@ -45,13 +45,11 @@ class AgentiHooks:
             row = task_row(ledger_folder(os.environ), swarm, name)
         if not row:
             return None
-        repositories = row.get("repositories") or []
-        named = [resolve_project(path, {}) for path in repositories]
-        ids = [found.project_id for found in named if found]
-        if not repositories and project:
-            ids = [project.id]
-        known = dict.fromkeys(found for found in ids if found != UNKNOWN)
-        return Task(str(row["id"]), str(row.get("title", "")), tuple(known))
+        named = [resolve_project(path, {}) for path in row.get("repositories") or []]
+        known = {found.project_id for found in named if found} - {UNKNOWN}
+        if not known and project and project.id != UNKNOWN:
+            known = {project.id}
+        return Task(str(row["id"]), str(row.get("title", "")), sorted(known))
 
 
 def brain() -> Brain:
