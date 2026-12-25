@@ -17,11 +17,12 @@ and a missing capability is a missing tool, not an invitation to shell out.
 from __future__ import annotations
 
 import os
+from typing import TYPE_CHECKING
 
-from mcp.server.fastmcp import FastMCP
+from tools.common import READS, http_request
 
-from tools.common import http_request
-
+if TYPE_CHECKING:
+    from fastmcp import FastMCP
 
 BRAIN_API_URL = os.getenv(
     "BRAIN_API_URL",
@@ -34,64 +35,74 @@ def _headers() -> dict:
     return {"Authorization": f"Bearer {BRAIN_API_TOKEN}"} if BRAIN_API_TOKEN else {}
 
 
-def register(mcp: FastMCP):
+async def brain_feed() -> str:
+    """What this session's context is built from, right now.
+
+    Returns the live feed: hot arcs, inject blocks, and the remaining
+    entries — recent lessons, active signals, operator intent. This is the
+    authoritative answer to "what are my latest lessons" and "what is
+    currently alarming": it reads the file the tick writes, so it needs no
+    search, no embedding, and no guess about phrasing.
+
+    Prefer this over kb_search when the question is "what is current".
+    Search is for "what do we know about X".
+
+    An empty lessons entry here means no lessons have been written to THIS
+    vault — not that a query failed. That distinction is the whole reason
+    this tool exists.
+    """
+    return await http_request(
+        "GET", f"{BRAIN_API_URL.rstrip('/')}/feed", headers=_headers(), timeout=15
+    )
+
+
+async def vault_read(path: str, max_bytes: int = 100_000) -> str:
+    """Read one vault file by its path, relative to the vault root.
+
+    Example paths: `brain-feed/lessons.md`, `brain-feed/signals.md`,
+    `left/reference/lessons-2026-08-12.md`, or the `path` from any
+    kb_search / brain_search_arcs hit.
+
+    The vault lives inside brain-api, typically on an NFS mount or a docker
+    volume, and generally does not exist on the machine running this agent.
+    Reading it over this tool is the only route that works; a local `find`
+    or `cat` is searching a filesystem the vault was never on.
+
+    Args:
+        path: Path of the file from the vault root.
+        max_bytes: Where a longer file is cut; the answer says when it was.
+    """
+    return await http_request(
+        "GET",
+        f"{BRAIN_API_URL.rstrip('/')}/vault/read",
+        headers=_headers(),
+        params={"path": path, "max_bytes": str(max_bytes)},
+        timeout=15,
+    )
+
+
+async def vault_list(prefix: str = "", limit: int = 200) -> str:
+    """List vault files under a directory prefix.
+
+    Use it to find the exact path before `vault_read`, or to answer "what
+    is actually in here" — `left/reference` for lesson logs, `amygdala` for
+    raw signals, `clusters` for un-graduated arcs, `brain-feed` for what a
+    session is fed. An empty prefix lists from the vault root.
+
+    Args:
+        prefix: Directory from the vault root.
+        limit: Most files to list.
+    """
+    return await http_request(
+        "GET",
+        f"{BRAIN_API_URL.rstrip('/')}/vault/list",
+        headers=_headers(),
+        params={"prefix": prefix, "limit": str(limit)},
+        timeout=15,
+    )
+
+
+def register(mcp: FastMCP) -> None:
     """Register direct vault-access tools on a FastMCP server."""
-
-    @mcp.tool()
-    async def brain_feed() -> str:
-        """What this session's context is built from, right now.
-
-        Returns the live feed: hot arcs, inject blocks, and the remaining
-        entries — recent lessons, active signals, operator intent. This is the
-        authoritative answer to "what are my latest lessons" and "what is
-        currently alarming": it reads the file the tick writes, so it needs no
-        search, no embedding, and no guess about phrasing.
-
-        Prefer this over kb_search when the question is "what is current".
-        Search is for "what do we know about X".
-
-        An empty lessons entry here means no lessons have been written to THIS
-        vault — not that a query failed. That distinction is the whole reason
-        this tool exists.
-        """
-        return await http_request(
-            "GET", f"{BRAIN_API_URL.rstrip('/')}/feed", headers=_headers(), timeout=15
-        )
-
-    @mcp.tool()
-    async def vault_read(path: str, max_bytes: int = 100_000) -> str:
-        """Read one vault file by its path, relative to the vault root.
-
-        Example paths: `brain-feed/lessons.md`, `brain-feed/signals.md`,
-        `left/reference/lessons-2026-08-12.md`, or the `path` from any
-        kb_search / brain_search_arcs hit.
-
-        The vault lives inside brain-api, typically on an NFS mount or a docker
-        volume, and generally does not exist on the machine running this agent.
-        Reading it over this tool is the only route that works; a local `find`
-        or `cat` is searching a filesystem the vault was never on.
-        """
-        return await http_request(
-            "GET",
-            f"{BRAIN_API_URL.rstrip('/')}/vault/read",
-            headers=_headers(),
-            params={"path": path, "max_bytes": str(max_bytes)},
-            timeout=15,
-        )
-
-    @mcp.tool()
-    async def vault_list(prefix: str = "", limit: int = 200) -> str:
-        """List vault files under a directory prefix.
-
-        Use it to find the exact path before `vault_read`, or to answer "what
-        is actually in here" — `left/reference` for lesson logs, `amygdala` for
-        raw signals, `clusters` for un-graduated arcs, `brain-feed` for what a
-        session is fed. An empty prefix lists from the vault root.
-        """
-        return await http_request(
-            "GET",
-            f"{BRAIN_API_URL.rstrip('/')}/vault/list",
-            headers=_headers(),
-            params={"prefix": prefix, "limit": str(limit)},
-            timeout=15,
-        )
+    for tool in (brain_feed, vault_read, vault_list):
+        mcp.tool(annotations=READS)(tool)

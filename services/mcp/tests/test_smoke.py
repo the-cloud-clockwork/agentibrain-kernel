@@ -36,24 +36,14 @@ def test_tick_module_imports():
 
 def test_server_constructs_and_registers():
     _add_app_to_path()
-    from mcp.server.fastmcp import FastMCP
+    from server import build_server
 
-    from tools.arcs import register as register_arcs
-    from tools.ingest import register as register_ingest
-    from tools.kb import register as register_kb
-    from tools.tick import register as register_tick
-
-    mcp = FastMCP("agentibrain-test")
-    register_arcs(mcp)
-    register_ingest(mcp)
-    register_kb(mcp)
-    register_tick(mcp)
+    assert build_server().name == "agentibrain"
 
 
 def test_kb_search_handles_no_backends():
     """With no env vars set, kb_search returns an empty result, not a crash."""
     import asyncio
-    import json
     import os
 
     _add_app_to_path()
@@ -64,8 +54,8 @@ def test_kb_search_handles_no_backends():
     # Re-import so module-level constants pick up the empty env
     if "tools.kb" in sys.modules:
         del sys.modules["tools.kb"]
+    from fastmcp import FastMCP
     from tools.kb import register as register_kb
-    from mcp.server.fastmcp import FastMCP
 
     mcp = FastMCP("smoke")
     register_kb(mcp)

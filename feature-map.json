@@ -138,6 +138,79 @@
         "tests/unit/test_hooks_env.py::test_install_migrates_previous_brain_client_defaults",
         "tests/unit/test_hooks_env.py::test_an_arc_count_other_than_the_old_default_is_kept"
       ]
+    },
+    {
+      "id": "mcp-tool-inventory",
+      "origin": "operator",
+      "behaviour": "The brain's MCP server offers the ten tools its predecessor offered, with the same arguments, defaults and output, each argument described and only the two writers marked as writing.",
+      "seam": "MCP tools to their callers",
+      "tests": [
+        "services/mcp/tests/test_inventory.py::test_every_tool_keeps_its_name_arguments_defaults_and_output",
+        "services/mcp/tests/test_inventory.py::test_every_argument_is_described_and_only_the_writers_write"
+      ]
+    },
+    {
+      "id": "mcp-inbound-auth",
+      "origin": "operator",
+      "behaviour": "Only a caller with the inbound key in X-API-Key is answered; an invalid setting refuses the start, local mode asks for a key only when one is set, and the key reaches neither brain-api nor a command line.",
+      "seam": "authenticated brain HTTP transport",
+      "tests": [
+        "services/mcp/tests/test_transport.py::test_an_invalid_setting_refuses_the_start",
+        "services/mcp/tests/test_transport.py::test_only_the_key_in_its_own_header_is_answered",
+        "services/mcp/tests/test_transport.py::test_the_inbound_key_never_goes_upstream",
+        "services/mcp/tests/test_transport.py::test_local_mode_asks_for_a_key_only_when_one_is_set",
+        "services/mcp/tests/test_transport.py::test_the_key_is_on_no_command_line"
+      ]
+    },
+    {
+      "id": "mcp-http-transport",
+      "origin": "operator",
+      "behaviour": "The server answers streamable HTTP on /mcp with no handshake, takes a whole book in one call, and answers /ping with no key and any host name.",
+      "seam": "authenticated brain HTTP transport",
+      "tests": [
+        "services/mcp/tests/test_transport.py::test_ping_is_open_and_the_old_stream_is_gone",
+        "services/mcp/tests/test_transport.py::test_a_caller_inside_the_cluster_names_its_own_host",
+        "services/mcp/tests/test_transport.py::test_a_whole_book_fits_in_one_call",
+        "services/mcp/tests/test_transport.py::test_sessions_are_kept_only_when_asked_for"
+      ]
+    },
+    {
+      "id": "mcp-content",
+      "origin": "operator",
+      "behaviour": "The feed, an arc and a vault file are read by address and a prompt starts a recall; a refusal is an error with a next step, never content, and a path out of the vault never reaches brain-api.",
+      "seam": "MCP resources and prompt to brain-api",
+      "tests": [
+        "services/mcp/tests/test_content.py::test_the_feed_an_arc_and_a_vault_file_are_read_by_address",
+        "services/mcp/tests/test_content.py::test_a_cut_vault_file_says_so",
+        "services/mcp/tests/test_content.py::test_a_refusal_is_an_error_with_a_next_step_and_never_content",
+        "services/mcp/tests/test_content.py::test_a_path_out_of_the_vault_is_refused_before_brain_api_is_asked",
+        "services/mcp/tests/test_content.py::test_an_arc_id_stays_one_segment_of_the_address",
+        "services/mcp/tests/test_content.py::test_the_recall_prompt_names_the_question_the_project_and_the_tools",
+        "services/mcp/tests/test_content.py::test_an_unexpected_error_keeps_its_detail_in_the_log"
+      ]
+    },
+    {
+      "id": "mcp-lint-gate",
+      "origin": "operator",
+      "behaviour": "The FastMCP lint of agentihooks finds no fault in the brain's MCP server and catches each fault planted in it.",
+      "seam": "the FastMCP lint of agentihooks over services/mcp",
+      "tests": [
+        "tests/connector_host/test_brain_mcp_server.py::test_the_brains_server_passes_the_lint_of_agentihooks",
+        "tests/connector_host/test_brain_mcp_server.py::test_a_line_of_the_old_server_is_caught",
+        "tests/connector_host/test_brain_mcp_server.py::test_instructions_past_their_limit_are_caught",
+        "tests/connector_host/test_brain_mcp_server.py::test_a_blocking_tool_and_a_reader_without_its_hint_are_caught",
+        "tests/connector_host/test_brain_mcp_server.py::test_a_server_that_shows_errors_and_replaces_tools_is_caught"
+      ]
+    },
+    {
+      "id": "mcp-shared-proxy",
+      "origin": "operator",
+      "behaviour": "The shared agentihooks server lists, reads and calls the running brain MCP server with its key and gets nothing with another.",
+      "seam": "central daemon proxy to the brain HTTP transport",
+      "tests": [
+        "tests/connector_host/test_brain_mcp_server.py::test_the_shared_server_lists_reads_and_calls_the_running_brain",
+        "tests/connector_host/test_brain_mcp_server.py::test_the_shared_server_gets_nothing_with_a_wrong_key"
+      ]
     }
   ]
 }

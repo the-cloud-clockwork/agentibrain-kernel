@@ -96,7 +96,7 @@ runs:
       env:
         TICK_CYCLE_POSTGRES_URL: postgresql://brain@127.0.0.1:5432/brain
       run: |
-        pip install -r services/mcp/requirements.txt
+        pip install 'aiohttp>=3.9.0'
         python -m pytest -q tests/test_tick_cycle*.py
         python -m pytest -q -s tests/integration/project_scope
 
@@ -109,7 +109,7 @@ runs:
         AGENTIHOOKS_COMMIT: 2ba02042576b5a5109718134317723fde1a15953
       run: |
         python -m venv "$RUNNER_TEMP/hosted"
-        "$RUNNER_TEMP/hosted/bin/python" -m pip install --quiet '.[dev]' \
+        "$RUNNER_TEMP/hosted/bin/python" -m pip install --quiet '.[dev]' -r services/mcp/requirements.txt \
           "agentihooks @ git+https://github.com/the-cloud-clockwork/agentihooks@$AGENTIHOOKS_COMMIT"
         "$RUNNER_TEMP/hosted/bin/pytest" -q tests/connector_host
 

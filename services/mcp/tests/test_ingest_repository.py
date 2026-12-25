@@ -11,7 +11,7 @@ from app.tools import ingest
 
 
 class Registry:
-    def tool(self):
+    def tool(self, **_given):
         def register(fn):
             self.brain_ingest = fn
             return fn

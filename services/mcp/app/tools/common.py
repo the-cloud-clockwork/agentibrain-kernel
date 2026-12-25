@@ -6,6 +6,9 @@ import json
 
 import aiohttp
 
+READS = {"readOnlyHint": True}
+ADDS = {"readOnlyHint": False, "destructiveHint": False}
+
 
 async def http_request(
     method: str,
