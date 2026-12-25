@@ -14,7 +14,8 @@ copies. See the top-level README for the full install pattern.
 
 ## What lives here
 
-- Markers, tools and channel discipline live in `brain/CLAUDE.md`; `brain/enforcements.json` keeps the tool-usage reminder active during autonomous runs.
+- `brain/CLAUDE.md` is a contract of at most 800 characters. The sections it names, for tools, markers and what a session is told, are the rules in `brain/.claude/rules/`; `brain/doctrine.yaml` describes them for a home that reads on demand. A home that does not loads them all at start.
+- `brain/enforcements.json` keeps the tool-usage reminder active during autonomous runs.
 - `brain/.claude/skills/brain-memory/` — the skill agents follow to write markers, ingest documents and search the brain.
 - `brain/profile.yml` — overlay metadata + activation conditions.
 - `brain-keeper/CLAUDE.md` — keeper agent behavioral guide.

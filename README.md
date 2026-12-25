@@ -218,10 +218,10 @@ environment, the same as `check`, `tick` and `sync`. The bearer is whatever
 `~/.agentibrain/.env`. To repoint a client later, edit its own file; there is
 nothing to reinstall.
 
-What this gives you:
+What this gives you (a role can take the first three from the kernel's own [session connector](docs/CONNECTOR.md) instead):
 - **SessionStart** — `brain_adapter` calls `/feed` and injects hot arcs, signals, operator intent, and tick diffs as `BROADCAST` blocks into every agent session
 - **Every turn** — `amygdala_hook` polls `/signal` for nuclear/critical alerts
-- **Every 30 turns** — `brain_adapter` re-fetches `/feed` and re-injects if content changed
+- **Every 20 tool calls** — `brain_adapter` re-fetches `/feed` and re-injects if content changed
 - **SessionStop** — `brain_writer_hook` scans transcripts for `@lesson`, `@milestone`, `@signal`, `@decision` markers and POSTs them to `/marker`
 
 ### Test it (raw HTTP)
@@ -594,7 +594,7 @@ agentibrain install
 The brain profile registers three hooks:
 | Hook | Trigger | What it does |
 |---|---|---|
-| `brain_adapter` | SessionStart + every 30 turns | Reads `/feed`, injects hot arcs, signals, intent, tick diffs as `BROADCAST` blocks |
+| `brain_adapter` | SessionStart + every 20 tool calls | Reads `/feed`, injects hot arcs, signals, intent, tick diffs as `BROADCAST` blocks |
 | `brain_writer_hook` | SessionStop | Scans transcript for `@lesson` `@milestone` `@signal` `@decision` markers, POSTs to `/marker` |
 | `amygdala_hook` | Every turn | Polls `/signal` for nuclear/critical severity, injects `BROADCAST [CRITICAL]` |
 
