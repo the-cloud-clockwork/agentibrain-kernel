@@ -1,0 +1,80 @@
+"""Asks brain-api, and keeps the last good answer for the time the brain is away."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import time
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from agentibrain.connector.settings import Settings
+
+
+class Unavailable(RuntimeError):
+    """The brain gave no usable answer."""
+
+
+class Refused(RuntimeError):
+    """The brain answered and does not give this caller the text."""
+
+
+def get(settings: Settings, path: str, params: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    query = f"?{urlencode(params)}" if params else ""
+    headers = {"Accept": "application/json"}
+    if settings.token:
+        headers["Authorization"] = f"Bearer {settings.token}"
+    request = Request(f"{settings.url}{path}{query}", headers=headers)
+    try:
+        with urlopen(request, timeout=settings.timeout) as reply:
+            found = json.loads(reply.read().decode("utf-8"))
+    except HTTPError as exc:
+        kind = Refused if exc.code in (401, 403) else Unavailable
+        raise kind(f"{path} answered {exc.code}") from exc
+    except (OSError, ValueError) as exc:
+        raise Unavailable(f"{path} gave no answer: {type(exc).__name__}") from exc
+    if not isinstance(found, dict):
+        raise Unavailable(f"{path} answered something else than an object")
+    return found
+
+
+def _file(settings: Settings, name: str) -> Path:
+    brain = settings.url or str(settings.folder)
+    return settings.kept / f"{hashlib.sha256(json.dumps([brain, name]).encode()).hexdigest()}.json"
+
+
+def _load(path: Path) -> dict[str, Any] | None:
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return found if isinstance(found, dict) and {"at", "answer"} <= set(found) else None
+
+
+def _save(path: Path, answer: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    draft = path.with_suffix(f".{os.getpid()}.tmp")
+    draft.write_text(json.dumps({"at": time.time(), "answer": answer}), encoding="utf-8")
+    draft.replace(path)
+
+
+def last_good(settings: Settings, name: str, read: Callable[[], Any]) -> tuple[Any, float]:
+    """The answer and 0, or while the brain is away the last good one and when it was given."""
+    path = _file(settings, name)
+    try:
+        answer = read()
+    except Unavailable:
+        kept = _load(path)
+        if kept is None or time.time() - kept["at"] > settings.stale_after:
+            raise
+        return kept["answer"], kept["at"]
+    try:
+        _save(path, answer)
+    except OSError:
+        pass
+    return answer, 0.0
