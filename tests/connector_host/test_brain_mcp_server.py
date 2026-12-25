@@ -187,13 +187,10 @@ async def test_the_shared_server_gets_nothing_with_a_wrong_key(
     shared: Callable[..., Any], api: Api
 ) -> None:
     from fastmcp import Client
+    from fastmcp.exceptions import ToolError
 
     async with Client(shared("wrong")) as client:
-        try:
-            names = [tool.name for tool in await client.list_tools()]
-        except Exception:
-            names = []
-        assert names == []
-        with pytest.raises(Exception):  # noqa: B017
+        assert await client.list_tools() == []
+        with pytest.raises(ToolError, match="Unknown tool"):
             await client.call_tool("brain_brain_feed")
     assert api.asked == []
