@@ -46,6 +46,12 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Security
 
+- **The kernel's own builds run on the home lab, all but two jobs.** `Gate — Required`, both
+  Pages jobs, the release and the repository security audit choose their runner by the event,
+  as every agentihooks job does: a push, schedule, dispatch, merge group or pull request of this
+  repository by the operator or the organization Apps gets a home lab runner, and every outside
+  event gets `ubuntu-latest`. The macOS smoke test and the PyPI upload stay on GitHub's
+  machines; `.github/hosted-reasons.json` says why.
 - **A merge group proves its runner is refused by MinIO, swarm Redis and the hives.**
   `lint-test` on Python 3.12 runs the agentihooks reachability probe on the queue runner
   and from a container on it, and fails when GitHub or an image registry does not answer.
@@ -71,15 +77,14 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   builder, which the Docker-less light runners refuse). Its hosted admission job decides the
   runner from event and API provenance: organization members and the organization Apps
   run on the home lab, every other author and every fork on `ubuntu-latest`. The callers
-  name no runner label. `Gate — Required` and the repository security audit run on
-  `ubuntu-latest`, since neither runs repository code that needs the home lab. Lint now
+  name no runner label. Lint now
   checks the kernel callers against the executor contract on agentihooks `main`, the ref
   they call. Chart validation downloads Helm v3.16.2, checks its published SHA-256 and
   renders with it, as before. Both callers grant `packages: write`, but the
   `command` recipe's job holds `contents: read` only.
 - **Home lab runner consumers are cross-checked against discovery, not just listed.**
   The runner policy tests read every job in `.github/workflows` and compare it to the
-  declared lists: no job names a home lab label, every executor caller is declared,
+  declared lists: every home lab job and every executor caller is declared,
   every inline job runs on its declared hosted label, no reusable workflow call
   receives a home lab label or runs foreign code, no caller workflow listens to
   `pull_request_target`, `workflow_run` or `workflow_call`, and no carried checkout
