@@ -60,13 +60,15 @@ runs:
 
     - uses: azure/setup-helm@v4
 
-    # Neither of these two ran in CI, so both suites had rotted unnoticed —
-    # the marker and ranking regressions this repo just fixed had no gate.
+    # The mcp image runs Python 3.12 on packages of its own, so its suite gets an environment of its own.
     - name: Pytest (mcp service)
+      if: fromJSON(inputs.context).matrix.python-version == '3.12'
       shell: bash -e {0}
       run: |
-        pip install -r services/mcp/requirements.txt
-        python -m pytest -q services/mcp/tests
+        python -m venv "$RUNNER_TEMP/mcp"
+        "$RUNNER_TEMP/mcp/bin/python" -m pip install --quiet 'pytest>=8.0' 'pytest-asyncio>=0.23' 'pyyaml>=6.0' \
+          -r services/mcp/requirements.txt
+        "$RUNNER_TEMP/mcp/bin/python" -m pytest -q services/mcp/tests
 
     - name: Pytest (brain-api service)
       shell: bash -e {0}
@@ -94,6 +96,7 @@ runs:
       env:
         TICK_CYCLE_POSTGRES_URL: postgresql://brain@127.0.0.1:5432/brain
       run: |
+        pip install -r services/mcp/requirements.txt
         python -m pytest -q tests/test_tick_cycle*.py
         python -m pytest -q -s tests/integration/project_scope
 
