@@ -130,21 +130,25 @@ Add to your project or user MCP config (e.g. `~/.claude/.mcp.json`):
 {
   "mcpServers": {
     "agentibrain": {
-      "type": "sse",
-      "url": "http://localhost:8104/sse"
+      "type": "http",
+      "url": "http://localhost:8104/mcp"
     }
   }
 }
 ```
 
-Restart Claude Code, run `/mcp` — you'll see `agentibrain` with 6 tools:
+Restart Claude Code, run `/mcp` — you'll see `agentibrain` with 10 tools:
 
 | Tool | Purpose |
 |------|---------|
 | `kb_search` | Federated search (embeddings + vault text) |
 | `kb_brief` | Search + LLM synthesis (3-5 line brief) |
 | `brain_search_arcs` | Semantic search over brain arcs |
-| `brain_get_arc` | Fetch full arc by cluster_id |
+| `brain_get_arc` | Fetch the preview of one arc by cluster_id |
+| `brain_read_detail` | Read an arc or lesson in full at one revision |
+| `brain_feed` | The live feed: hot arcs, lessons, signals, intent |
+| `vault_read` | Read one vault file by path |
+| `vault_list` | List vault files under a prefix |
 | `brain_ingest` | Write text to the brain vault |
 | `brain_tick` | Force a tick now so new content becomes retrievable |
 
@@ -386,7 +390,7 @@ flowchart LR
 |---|---|---|
 | **brain-api** | 8103 | Brain HTTP contract — vault read/write, ingest, `/feed`, `/signal`, `/marker`, `/tick` |
 | **embeddings** | 8102 | pgvector wrapper — `/embed`, `/search`, OpenAI-compatible |
-| **mcp** | 8104 | MCP retrieval tools — `kb_search`, `kb_brief`, `brain_search_arcs`, `brain_get_arc` |
+| **mcp** | 8104 | MCP server — ten tools to search, read and write the brain, its feed, arcs and vault as resources |
 | **brain-ops** | — | Hybrid 2-hour tick (deterministic clustering + optional LLM synthesis), on-demand drain (polls `brain-feed/ticks/requested/`), and amygdala consumer |
 
 Plus an **opt-in `brain-keeper`** agent (ops oracle for triage, enrichment, replay) and **six Helm charts** for Kubernetes (`brain-api`, `embeddings`, `mcp`, `brain-ops`, `brain-keeper`).
@@ -541,7 +545,7 @@ Architecture reference: [`docs/architecture/ARCHITECTURE.md`](docs/architecture/
 
 ## Connect Claude Code
 
-After install, register the kernel's MCP server with Claude Code so the agent can reach the brain via six tools (`kb_search`, `kb_brief`, `brain_search_arcs`, `brain_get_arc`, `brain_ingest`, `brain_tick`).
+After install, register the kernel's MCP server with Claude Code so the agent can reach the brain via ten tools (`kb_search`, `kb_brief`, `brain_search_arcs`, `brain_get_arc`, `brain_read_detail`, `brain_feed`, `vault_read`, `vault_list`, `brain_ingest`, `brain_tick`), three resources and a `recall` prompt.
 
 ### Laptop (Docker Compose)
 
@@ -551,16 +555,16 @@ Add to `~/.claude/.mcp.json` or your project-local `.mcp.json`:
 {
   "mcpServers": {
     "agentibrain": {
-      "type": "sse",
-      "url": "http://localhost:8104/sse"
+      "type": "http",
+      "url": "http://localhost:8104/mcp"
     }
   }
 }
 ```
 
-Restart Claude Code, then verify with `/mcp` — the `agentibrain` server should appear with 6 tools (`mcp__agentibrain__kb_search`, etc.).
+Restart Claude Code, then verify with `/mcp` — the `agentibrain` server should appear with 10 tools (`mcp__agentibrain__kb_search`, etc.).
 
-> **Note:** the local compose stack runs mcp-proxy without auth (localhost-only). For production deployments, set `MCP_PROXY_API_KEY` on the container and use `x-api-key` header.
+> **Note:** the local compose stack runs the MCP server without a key (localhost-only). For production deployments, set `MCP_PROXY_API_KEY` on the container and use `x-api-key` header.
 
 ### Kubernetes (agent-mode pod)
 
@@ -570,8 +574,8 @@ For Claude Code running in agent mode inside a pod, point at the in-cluster Serv
 {
   "mcpServers": {
     "agentibrain": {
-      "type": "sse",
-      "url": "http://agentibrain-mcp.<your-namespace>.svc:8080/sse",
+      "type": "http",
+      "url": "http://agentibrain-mcp.<your-namespace>.svc:8080/mcp",
       "headers": {
         "x-api-key": "${MCP_PROXY_API_KEY}"
       }
@@ -598,9 +602,9 @@ The brain profile registers three hooks:
 | `brain_writer_hook` | SessionStop | Scans transcript for `@lesson` `@milestone` `@signal` `@decision` markers, POSTs to `/marker` |
 | `amygdala_hook` | Every turn | Polls `/signal` for nuclear/critical severity, injects `BROADCAST [CRITICAL]` |
 
-> **The bundled profile ships the local SSE server only.**
+> **The bundled profile ships the local server only.**
 > `agentibrain/profiles/brain/.claude/.mcp.json` contains a single entry —
-> `agentibrain-local` (`type: sse` → `http://localhost:8104/sse`), pointing at
+> `agentibrain` (`type: http` → `http://localhost:8104/mcp`), pointing at
 > the local Docker-Compose stack. No remote entry is bundled: the `mcp` chart's
 > Service is `ClusterIP` with no Ingress, so `agentibrain-mcp.<ns>.svc:8080`
 > resolves only inside the cluster — usable from in-cluster agent pods (see
@@ -610,7 +614,7 @@ The brain profile registers three hooks:
 > To reach the brain MCP from outside the cluster, expose it on a routable
 > surface — an Ingress, or behind an MCP gateway — then add your own entry.
 > Whichever you choose, authenticate with the `x-api-key` header (not
-> `Authorization: Bearer`), path `/mcp` (streamable HTTP) or `/sse`, key
+> `Authorization: Bearer`), path `/mcp` (streamable HTTP), key
 > `MCP_PROXY_API_KEY`.
 
 Full reference (incl. LiteLLM gateway path): [`docs/MCP.md`](docs/MCP.md).

@@ -68,7 +68,7 @@ The connector reads the environment only. agentihooks puts the values of `~/.age
 | `AMYGDALA_SIGNAL_PATH` | — | The signal file, read when there is no address |
 | `BRAIN_MCP_URL`, `MCP_PROXY_API_KEY` | — | The brain's [MCP server](MCP.md) and its key |
 
-With `BRAIN_MCP_URL` in the environment of the shared agentihooks MCP server, that server offers the brain's tools under the connector's name to the homes that name it: `kb_search` is `brain_kb_search` there.
+With `BRAIN_MCP_URL` in the environment of the shared agentihooks MCP server, that server offers the brain's tools under the connector's name to the homes that name it: `kb_search` is `brain_kb_search` there and the feed is `brain://brain/feed`. The overlay registers the same server directly, so leave the address unset until reads through the shared server work; see [rollout](MCP.md#rollout-and-rollback).
 
 ## What it does not do
 

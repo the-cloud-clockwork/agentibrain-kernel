@@ -2,7 +2,7 @@
   "mcpServers": {
     "agentibrain": {
       "type": "http",
-      "url": "http://localhost:8104/sse",
+      "url": "http://localhost:8104/mcp",
       "headers": {
         "x-api-key": "${MCP_PROXY_API_KEY}"
       }

@@ -1,8 +1,8 @@
 # Generic defaults for the MCP retrieval gateway (`agentibrain-mcp`).
 #
-# This chart deploys the MCP server image — a FastMCP stdio process wrapped
-# by mcp-proxy for HTTP/SSE on port 8080. It exposes 4 tools for any agent
-# to consume: `kb_search`, `kb_brief`, `brain_search_arcs`, `brain_get_arc`.
+# This chart deploys the MCP server image — one FastMCP process that serves
+# streamable HTTP on port 8080, path /mcp: ten tools, three resources and a
+# prompt, listed in docs/MCP.md.
 #
 # Defaults ship a portable, clone-and-deploy chart. Hostnames + ESO are all
 # empty/disabled by default so `helm install` works on a fresh cluster with
@@ -70,8 +70,8 @@ tpl:
     enabled: true
     external:
       enabled: true
-      # K8s Opaque Secret holding MCP_PROXY_API_KEY (bearer the proxy enforces
-      # on inbound callers), BRAIN_API_TOKEN (or KB_ROUTER_TOKEN),
+      # K8s Opaque Secret holding MCP_PROXY_API_KEY (the key a caller
+      # sends in X-API-Key), BRAIN_API_TOKEN (or KB_ROUTER_TOKEN),
       # EMBEDDINGS_API_KEY, INFERENCE_API_KEY. Create manually with
       # `local/k8s-bootstrap.sh` or via your secrets manager (ESO/OpenBao/
       # AWS SM — see externalSecret block below).
