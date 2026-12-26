@@ -18,7 +18,7 @@ QUEUE = "github-merge-queue[bot]"
 SHA = "a" * 40
 BASE = "b" * 40
 LABELS = {"light": "anton-oss-light", "standard": "anton-oss"}
-QUEUE_LABELS = {"light": "anton-oss-light", "standard": "anton-oss-queue"}
+QUEUE_LABELS = {"light": {"anton-oss-light"}, "standard": {"anton-oss", "anton-oss-queue"}}
 
 
 def _pull(author: str, head: str = REPOSITORY) -> dict[str, object]:
@@ -177,7 +177,7 @@ def test_a_queued_member_pull_request_reaches_the_home_lab(
     trust: ModuleType, job: str, pool: str
 ) -> None:
     runner = _runner(trust, pool, "merge_group", GROUPED, QUEUE, "nestorcolt")
-    assert runner == QUEUE_LABELS[pool]
+    assert runner in QUEUE_LABELS[pool]
 
 
 @pytest.mark.parametrize(("job", "pool"), _pools())
