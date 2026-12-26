@@ -1,6 +1,8 @@
 import ast
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -281,12 +283,22 @@ def test_the_test_database_has_no_password_and_listens_on_loopback_only() -> Non
     assert steps[-1]["run"].startswith('docker rm -f "$STORE"')
 
 
-def test_a_merge_group_probes_the_queue_runner_and_a_container_on_it() -> None:
+@pytest.mark.parametrize("runner_set", ["anton-oss", "anton-oss-queue"])
+def test_a_merge_group_probes_its_own_runner_and_a_container_on_it(runner_set: str) -> None:
     steps = _composites()["ci/lint-test"]["runs"]["steps"]
     [probe] = [step for step in steps if "PROBE_COMMIT" in step.get("env", {})]
     assert "github.event_name == 'merge_group'" in probe["if"]
     assert re.fullmatch(r"[0-9a-f]{40}", probe["env"]["PROBE_COMMIT"])
-    assert probe["run"].count("--pool anton-oss-queue") == 2
+    assert probe["run"].count('--pool "$pool"') == 2
+    [named] = [line for line in probe["run"].splitlines() if line.startswith("pool=")]
+    read = subprocess.run(
+        ["bash", "-euc", f'{named}\nprintf %s "$pool"'],
+        env={"PATH": os.environ["PATH"], "RUNNER_NAME": f"{runner_set}-b7ppv-runner-vbbrf"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert read.stdout == runner_set
     assert "docker run --rm -i" in probe["run"]
     assert "--network host" not in probe["run"]
 
