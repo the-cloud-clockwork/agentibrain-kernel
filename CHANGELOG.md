@@ -53,8 +53,10 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   event gets `ubuntu-latest`. The macOS smoke test and the PyPI upload stay on GitHub's
   machines; `.github/hosted-reasons.json` says why.
 - **A merge group proves its runner is refused by MinIO, swarm Redis and the hives.**
-  `lint-test` on Python 3.12 runs the agentihooks reachability probe on the queue runner
-  and from a container on it, and fails when GitHub or an image registry does not answer.
+  `lint-test` on Python 3.12 runs the agentihooks reachability probe on the runner the merge
+  group got and from a container on it, and fails when GitHub or an image registry does not
+  answer. The probe reads the runner set from the runner's name, so merge groups can move from
+  `anton-oss-queue` to `anton-oss`.
 - **The repository security audit reads the repository writers again.** Its App token
   asks for organization members read, so an organization owner with a private membership
   counts as a writer. Without it the writer list came back empty and every audit failed.
