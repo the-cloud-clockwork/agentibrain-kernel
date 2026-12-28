@@ -59,7 +59,7 @@ class InboundKey(TokenVerifier):
         return [*headers, *super().get_middleware()]
 
     async def verify_token(self, token: str) -> AccessToken | None:
-        if not secrets.compare_digest(token.encode(), self._key):
+        if not self._key or not secrets.compare_digest(token.encode(), self._key):
             return None
         return AccessToken(
             token=token,

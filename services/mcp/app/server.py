@@ -39,12 +39,12 @@ async def ping(_request: Request) -> PlainTextResponse:
     return PlainTextResponse("pong")
 
 
-def build_server(key: str = "", *, legacy: bool = True) -> FastMCP:
+def build_server(key: str = "", *, legacy: bool = True, required: bool = False) -> FastMCP:
     server = FastMCP(
         "agentibrain",
         instructions=INSTRUCTIONS,
         version=__version__,
-        auth=InboundKey(key, legacy=legacy) if key else None,
+        auth=InboundKey(key, legacy=legacy) if key or required else None,
         on_duplicate="error",
         mask_error_details=True,
         list_page_size=PAGE,
@@ -55,7 +55,19 @@ def build_server(key: str = "", *, legacy: bool = True) -> FastMCP:
     return server
 
 
-mcp = build_server()
+def configured_server() -> FastMCP:
+    try:
+        key = inbound_key(os.environ)
+    except Refused:
+        key = ""
+    return build_server(
+        key,
+        legacy="MCP_PROXY_API_KEY" in os.environ,
+        required=os.environ.get("MCP_AUTH_MODE", "required") != "local",
+    )
+
+
+mcp = configured_server()
 
 
 def main() -> None:
