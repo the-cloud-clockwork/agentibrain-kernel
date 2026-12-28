@@ -55,6 +55,9 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Security
 
+- **The repository security audit reads deploy keys, pending invitations and repository runners.**
+  The approved list of each is empty. An unknown entry turns the audit red with its title, login
+  or runner name, never its key or email, and a right the App token lacks is a problem of its own.
 - **The kernel's own builds run on the home lab, all but two jobs.** `Gate — Required`, both
   Pages jobs, the release and the repository security audit choose their runner by the event,
   with the expression agentihooks uses: a push, schedule, dispatch, merge group or pull request of this

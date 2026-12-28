@@ -56,6 +56,9 @@ def snapshot():
             },
         ],
         "writers": ["nestorcolt"],
+        "deploy_keys": [],
+        "invitations": [],
+        "repository_runners": [],
     }
 
 
@@ -204,6 +207,149 @@ def test_writer_drift_fails(snapshot: dict, writers: list[str]) -> None:
     assert len(problems) == 1 and "repository writers" in problems[0]
 
 
+ACCESS = {
+    "deploy_keys": "deploy keys",
+    "invitations": "pending invitations",
+    "repository_runners": "repository runners",
+}
+KEY_BODY = "ssh-ed25519 AAAAplantedkeybody"
+
+
+def access_responses(repository: str) -> dict[str, list]:
+    return {
+        f"repos/{repository}/keys?per_page=100": [[]],
+        f"repos/{repository}/invitations?per_page=100": [[]],
+        f"repos/{repository}/actions/runners?per_page=100": [{"total_count": 0, "runners": []}],
+    }
+
+
+def readback_responses(repository: str, snapshot: dict) -> dict[str, object]:
+    owner = repository.split("/")[0]
+    return {
+        f"repos/{repository}/rulesets?per_page=100": [[]],
+        f"orgs/{owner}/actions/runner-groups?per_page=100": [{"runner_groups": []}],
+        f"repos/{repository}/collaborators?affiliation=all&per_page=100": [[]],
+        f"repos/{repository}/actions/permissions/fork-pr-contributor-approval": snapshot[
+            "contributors"
+        ],
+        f"repos/{repository}/actions/permissions/workflow": snapshot["workflow"],
+        **access_responses(repository),
+    }
+
+
+@pytest.mark.parametrize(("key", "label"), ACCESS.items())
+def test_an_unknown_access_entry_fails_with_its_name(snapshot: dict, key: str, label: str) -> None:
+    snapshot[key] = ["planted-entry"]
+    problems = settings.check(snapshot)
+    assert len(problems) == 1
+    assert label in problems[0] and "planted-entry" in problems[0]
+
+
+@pytest.mark.parametrize(("key", "label"), ACCESS.items())
+def test_unread_access_fails_by_name(snapshot: dict, key: str, label: str) -> None:
+    snapshot.pop(key)
+    assert settings.check(snapshot) == [f"the audit could not read the {label}"]
+
+
+def test_readback_names_access_entries_from_every_page_without_key_or_email(
+    monkeypatch: pytest.MonkeyPatch, snapshot: dict
+) -> None:
+    repository = "the-cloud-clockwork/agentibrain-kernel"
+    responses = {
+        **readback_responses(repository, snapshot),
+        f"repos/{repository}/keys?per_page=100": [
+            [{"id": 1, "title": "planted-key", "key": KEY_BODY}],
+            [{"id": 2, "title": "", "key": KEY_BODY}],
+        ],
+        f"repos/{repository}/invitations?per_page=100": [
+            [{"id": 3, "invitee": {"login": "stranger"}}],
+            [{"id": 4, "invitee": None, "email": "stranger@example.com"}],
+        ],
+        f"repos/{repository}/actions/runners?per_page=100": [
+            {"total_count": 2, "runners": [{"id": 5, "name": "planted-runner"}]},
+            {"total_count": 2, "runners": [{"id": 6, "name": "second-runner"}]},
+        ],
+    }
+
+    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(command, 0, json.dumps(responses[command[-1]]), "")
+
+    monkeypatch.setattr(settings.subprocess, "run", run)
+    readback = settings.read_repository(repository)
+    assert readback["deploy_keys"] == ["id 2", "planted-key"]
+    assert readback["invitations"] == ["id 4", "stranger"]
+    assert readback["repository_runners"] == ["planted-runner", "second-runner"]
+    assert KEY_BODY not in json.dumps(readback)
+    assert "stranger@example.com" not in json.dumps(readback)
+
+
+@pytest.mark.parametrize(
+    ("key", "endpoint"),
+    [
+        ("deploy_keys", "keys"),
+        ("invitations", "invitations"),
+        ("repository_runners", "actions/runners"),
+    ],
+)
+def test_a_right_the_token_lacks_is_reported_and_other_failures_raise(
+    monkeypatch: pytest.MonkeyPatch, snapshot: dict, key: str, endpoint: str
+) -> None:
+    repository = "the-cloud-clockwork/agentibrain-kernel"
+    responses = readback_responses(repository, snapshot)
+    refused = f"repos/{repository}/{endpoint}?per_page=100"
+    stderr = "gh: Resource not accessible by integration (HTTP 403)\n"
+
+    def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        if command[-1] == refused:
+            raise subprocess.CalledProcessError(1, command, output="", stderr=stderr)
+        return subprocess.CompletedProcess(command, 0, json.dumps(responses[command[-1]]), "")
+
+    monkeypatch.setattr(settings.subprocess, "run", run)
+    readback = settings.read_repository(repository)
+    assert readback[key] is None
+    assert [other for other in ACCESS if readback[other] is None] == [key]
+    assert f"the audit could not read the {ACCESS[key]}" in settings.check(readback)
+    stderr = "gh: API rate limit exceeded (HTTP 403)\n"
+    with pytest.raises(subprocess.CalledProcessError):
+        settings.read_repository(repository)
+
+
+@pytest.mark.parametrize(
+    ("plant", "label"),
+    [
+        ("deploy-key-drift", "deploy keys"),
+        ("invitation-drift", "pending invitations"),
+        ("repository-runner-drift", "repository runners"),
+    ],
+)
+def test_the_access_plants_turn_the_audit_red(
+    snapshot: dict, tmp_path: Path, plant: str, label: str
+) -> None:
+    workflow = yaml.safe_load((ROOT / ".github/workflows/runner-security.yml").read_text())
+    options = workflow[True]["workflow_dispatch"]["inputs"]["plant"]["options"]
+    assert plant in options
+    step = next(
+        step
+        for step in workflow["jobs"]["settings-audit"]["steps"]
+        if "PLANT" in step.get("env", {})
+    )
+    source = step["run"].split("<<'PY'\n", 1)[1].rsplit("PY", 1)[0]
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts/__init__.py").touch()
+    (tmp_path / "scripts/ci_repository_settings.py").write_text(SCRIPT.read_text())
+    (tmp_path / "repository-security.json").write_text(json.dumps(snapshot))
+    result = subprocess.run(
+        [sys.executable, "-c", source],
+        cwd=tmp_path,
+        env={"PLANT": plant},
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1, result.stderr
+    assert result.stdout.count("::error::") == 1
+    assert label in result.stdout and "planted-" in result.stdout
+
+
 def test_readback_collects_runner_groups_and_push_writers(
     monkeypatch: pytest.MonkeyPatch, snapshot: dict
 ) -> None:
@@ -216,6 +362,7 @@ def test_readback_collects_runner_groups_and_push_writers(
     for group in groups:
         group.pop("repositories", None)
     responses = {
+        **access_responses(repository),
         f"repos/{repository}/rulesets?per_page=100": [[]],
         f"orgs/{owner}/actions/runner-groups?per_page=100": [
             {"total_count": 2, "runner_groups": groups}
@@ -254,6 +401,9 @@ def test_readback_collects_runner_groups_and_push_writers(
             f"orgs/{owner}/actions/runner-groups?per_page=100",
             f"orgs/{owner}/actions/runner-groups/2/repositories?per_page=100",
             f"repos/{repository}/collaborators?affiliation=all&per_page=100",
+            f"repos/{repository}/keys?per_page=100",
+            f"repos/{repository}/invitations?per_page=100",
+            f"repos/{repository}/actions/runners?per_page=100",
         ]
     ]
 
@@ -270,6 +420,7 @@ def test_readback_fails_closed_on_a_collaborator_without_permissions_data(
     for group in groups:
         group.pop("repositories", None)
     responses = {
+        **access_responses(repository),
         f"repos/{repository}/rulesets?per_page=100": [[]],
         f"orgs/{owner}/actions/runner-groups?per_page=100": [
             {"total_count": 2, "runner_groups": groups}
@@ -319,6 +470,7 @@ def test_readback_defaults_a_missing_selected_workflows_field_to_empty(
         group.pop("repositories", None)
         group.pop("selected_workflows", None)
     responses = {
+        **access_responses(repository),
         f"repos/{repository}/rulesets?per_page=100": [[]],
         f"orgs/{owner}/actions/runner-groups?per_page=100": [
             {"total_count": 2, "runner_groups": groups}

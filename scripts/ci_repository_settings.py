@@ -1,6 +1,7 @@
 import argparse
 import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -14,12 +15,46 @@ RUNNER_GROUP = {
     "repositories": ["agentibrain-kernel", "agentihooks"],
 }
 WRITERS = ["nestorcolt"]
+ACCESS: dict[str, tuple[str, list[str]]] = {
+    "deploy_keys": ("deploy keys", []),
+    "invitations": ("pending invitations", []),
+    "repository_runners": ("repository runners", []),
+}
+DENIED = "Resource not accessible by integration"
 
 
 def _admits(group: dict[str, Any]) -> bool:
     return group.get("allows_public_repositories") is not False and (
         group.get("visibility") == "all" or REPOSITORY in group.get("repositories", [])
     )
+
+
+def _access_problems(snapshot: dict[str, Any]) -> list[str]:
+    problems = []
+    for key, (label, approved) in ACCESS.items():
+        entries = snapshot.get(key)
+        if entries is None:
+            problems.append(f"the audit could not read the {label}")
+        elif entries != approved:
+            problems.append(f"{label} {entries} differ from the approved {label} {approved}")
+    return problems
+
+
+def _names(
+    pages: Callable[[str], list[Any]],
+    endpoint: str,
+    name: Callable[[dict[str, Any]], str | None],
+) -> list[str] | None:
+    try:
+        listing = pages(endpoint)
+    except subprocess.CalledProcessError as error:
+        if DENIED in (error.stderr or ""):
+            return None
+        raise
+    entries = [
+        entry for page in listing for entry in (page["runners"] if "runners" in page else page)
+    ]
+    return sorted(name(entry) or f"id {entry['id']}" for entry in entries)
 
 
 def check(snapshot: dict[str, Any]) -> list[str]:
@@ -37,6 +72,7 @@ def check(snapshot: dict[str, Any]) -> list[str]:
     writers = snapshot.get("writers")
     if writers != WRITERS:
         problems.append(f"repository writers {writers} differ from the approved writers {WRITERS}")
+    problems.extend(_access_problems(snapshot))
     required = {
         "dev-no-delete": (
             "refs/heads/dev",
@@ -122,6 +158,9 @@ def read_repository(repository: str) -> dict[str, Any]:
     def pages(endpoint: str) -> list[Any]:
         return gh("--paginate", "--slurp", endpoint)
 
+    def names(endpoint: str, name: Callable[[dict[str, Any]], str | None]) -> list[str] | None:
+        return _names(pages, f"repos/{repository}/{endpoint}?per_page=100", name)
+
     owner = repository.split("/")[0]
     rules = [rule for page in pages(f"repos/{repository}/rulesets?per_page=100") for rule in page]
     groups = []
@@ -152,6 +191,9 @@ def read_repository(repository: str) -> dict[str, Any]:
             for user in page
             if user.get("permissions", {}).get("push", True)
         ),
+        "deploy_keys": names("keys", lambda key: key["title"]),
+        "invitations": names("invitations", lambda entry: (entry["invitee"] or {}).get("login")),
+        "repository_runners": names("actions/runners", lambda runner: runner["name"]),
     }
 
 
