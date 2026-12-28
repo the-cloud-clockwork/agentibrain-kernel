@@ -24,8 +24,6 @@ class Settings:
     folder: Path | None
     arcs: int
     entry_size: int
-    alerts: bool
-    signal_file: Path | None
     scoped: bool
     stale_after: float
     mcp_url: str
@@ -52,7 +50,6 @@ def read(env: Mapping[str, str]) -> Settings:
     folder = None
     if not url and value("BRAIN_SOURCE_TYPE") == "file":
         folder = Path(env.get("BRAIN_SOURCE_PATH") or home / "brain-feed").expanduser()
-    signal = env.get("AMYGDALA_SIGNAL_PATH", "")
     enabled = env.get("BRAIN_ENABLED") or str(bool(url) or _holds_feed(folder))
     return Settings(
         enabled=_on(enabled),
@@ -62,8 +59,6 @@ def read(env: Mapping[str, str]) -> Settings:
         folder=folder,
         arcs=int(value("BRAIN_HOT_ARCS_TOP_N")),
         entry_size=int(value("BRAIN_PAYLOAD_MAX_BYTES")),
-        alerts=_on(env.get("AMYGDALA_ENABLED", "false")),
-        signal_file=Path(signal).expanduser() if signal else None,
         scoped=env.get("BRAIN_PROJECT_SCOPE", "").strip().lower() != "off",
         stale_after=float(env.get("BRAIN_PROJECT_MEMORY_STALE_SECONDS") or 86_400),
         mcp_url=env.get("BRAIN_MCP_URL", "").strip(),

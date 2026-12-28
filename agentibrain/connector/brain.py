@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Any, Protocol, TypeVar
 from urllib.parse import urlsplit
 
-from agentibrain.connector import alert, feed, project, recall
+from agentibrain.connector import feed, project, recall
 from agentibrain.connector import settings as configured
 from agentibrain.connector.feed import Entry
 from agentibrain.connector.project import Memory, Project
@@ -30,8 +30,7 @@ SEVERITIES = {
     "critical": "critical",
     "nuclear": "critical",
 }
-REPEAT_S = 120
-CWD, TOLD, ALERT, ALERTED = "cwd", "told", "alert", "alerted"
+CWD, TOLD = "cwd", "told"
 T = TypeVar("T")
 
 
@@ -112,13 +111,7 @@ class Brain:
         return self._context(event, recalled=False)
 
     def prompt(self, event: Event) -> list[Any]:
-        settings = self._settings()
-        if not settings.enabled or not settings.alerts:
-            return []
-        reads = Together()
-        reads.ask(ALERT, lambda: [alert.read(settings)])
-        reads.close()
-        return self._alerts(event, reads, repeated=True)
+        return []
 
     def compact(self, event: Event) -> None:
         """Forget what was told, so that all of it is told again; the session stays in its project."""
@@ -146,7 +139,6 @@ class Brain:
             "entries": len(entries),
             "hot_arcs": settings.arcs,
             "project_scope": "strict" if settings.scoped else "off",
-            "alerts": settings.alerts,
             "mcp": _place(settings.mcp_url),
             "faults": faults,
         }
@@ -157,7 +149,6 @@ class Brain:
             return []
         reads = Together()
         reads.ask("feed", lambda: feed.read(settings))
-        reads.ask(ALERT, lambda: [alert.read(settings)])
         found = self._host.project(event.state.get(CWD) or event.cwd)
         if found:
             reads.ask("project", lambda: project.read(settings, found))
@@ -165,7 +156,7 @@ class Brain:
         if recalled:
             reads.ask("recall", lambda: recall.read(settings, self._host.task(found)))
         reads.close()
-        blocks = self._alerts(event, reads)
+        blocks: list[Any] = []
         memory: Memory | None = reads.answer("project", None)
         if found and memory is not None and settings.scoped:
             text = project.rendered(found.name, memory, settings, reads.answer("plan", ""))
@@ -179,21 +170,6 @@ class Brain:
             if not entry.empty:
                 name = f"entry {entry.id}"
                 blocks += self._changed(event, name, entry.content, entry.title, entry.severity)
-        return blocks
-
-    def _alerts(self, event: Event, reads: Together, repeated: bool = False) -> list[Any]:
-        """The open signal, *repeated* after a while as long as it stays open."""
-        answer: list[alert.Alert | None] = reads.answer(ALERT, [])
-        if not answer:
-            return []
-        found, told, now = answer[0], event.state.setdefault(TOLD, {}), time.time()
-        if found is None or (repeated and now - event.state.get(ALERTED, now) >= REPEAT_S):
-            told.pop(ALERT, None)
-        if found is None:
-            return []
-        blocks = self._changed(event, ALERT, found.text, found.title, found.severity)
-        if blocks:
-            event.state[ALERTED] = now
         return blocks
 
     def _changed(

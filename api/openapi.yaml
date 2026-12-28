@@ -5,8 +5,7 @@ info:
   description: |
     Canonical HTTP contract for the agentibrain kernel. Consumed by:
 
-    - `agentihooks` hooks (brain_adapter → /feed, brain_writer_hook → /marker,
-      amygdala_hook → /signal).
+    - `agentihooks` hooks (brain_adapter → /feed, brain_writer_hook → /marker).
     - KB MCP tools (`kb_search`, `kb_brief`, `kb_dispatch`).
     - Humans + other agents for ingest and retrieval.
 

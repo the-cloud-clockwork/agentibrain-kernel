@@ -20,5 +20,5 @@ sections:
       nuclear signal, at once.
   rule/brain-session-context:
     digest: >
-      The brain tells a session its project's memory, intent, signals and alerts by itself, as recalled state. When
+      The brain tells a session its project's memory, intent and signals by itself, as recalled state. When
       nothing arrived, check brain_status.

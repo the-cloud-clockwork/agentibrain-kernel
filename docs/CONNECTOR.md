@@ -6,7 +6,7 @@ nav_order: 3
 
 # Session connector
 
-The kernel ships a [context connector](https://github.com/The-Cloud-Clockwork/agentihooks/blob/main/docs/reference/connectors.md) for agentihooks, named `brain`. It tells a session what the brain holds for it: the memory of its project, the operator's intent, open signals and alerts. It replaces the brain adapter inside agentihooks for the homes that name it, and changes nothing for the others.
+The kernel ships a [context connector](https://github.com/The-Cloud-Clockwork/agentihooks/blob/main/docs/reference/connectors.md) for agentihooks, named `brain`. It tells a session what the brain holds for it: the memory of its project, the operator's intent and the signals its feed lists. It replaces the brain adapter inside agentihooks for the homes that name it, and changes nothing for the others.
 
 ## Turning it on
 
@@ -36,12 +36,11 @@ connectors:
 
 | Event | Text |
 |---|---|
-| Start of a session or a sub agent | Project memory, what the brain finds for the title of the bound swarm task, the feed, an open alert |
-| Prompt | An open alert, again at a later prompt while it stays open, two minutes apart at least |
+| Start of a session or a sub agent | Project memory, what the brain finds for the title of the bound swarm task, the feed |
 | Start after a compaction | Everything again |
-| `connector_refresh`, when an agent asks | What changed since the session was last told, alerts included |
+| `connector_refresh`, when an agent asks | What changed since the session was last told |
 
-- No count of tool calls reads the brain: a session reads it at its start, and a prompt asks for an open alert only. An alert that opens in a long run is told at the next prompt or start. A profile that sets `every` for the connector brings a count back.
+- No count of tool calls reads the brain: a session reads it at its start, and a prompt tells nothing. An open emergency signal, what `GET /signal` serves, is told to no session: an agent reads signals with the brain's tools. A profile that sets `every` for the connector brings a count back.
 - The text goes to the session itself, never to a broadcast channel: a channel reaches the sessions of every project.
 - A session of a project gets that project's arcs and lessons, and the operator's intent only when it names the project. A session outside any project gets the feed of the whole fleet, and so does every session with `BRAIN_PROJECT_SCOPE=off`.
 - Five hot arcs are shown, one for each title. Titles that differ only in case, spaces or punctuation count as the same. Arcs of the session's own repository come before hotter ones.
@@ -64,8 +63,6 @@ The connector reads the environment only. agentihooks puts the values of `~/.age
 | `BRAIN_HTTP_TIMEOUT` | `3` | Seconds for one request, four at most |
 | `BRAIN_PROJECT_SCOPE` | `strict` | `off` for the fleet's feed; any other word is `strict` |
 | `BRAIN_PROJECT_MEMORY_STALE_SECONDS` | `86400` | How long a kept answer may stand in |
-| `AMYGDALA_ENABLED` | `false`, set to `true` by `agentibrain install` | Whether alerts are looked for |
-| `AMYGDALA_SIGNAL_PATH` | — | The signal file, read when there is no address |
 | `BRAIN_MCP_URL`, `MCP_PROXY_API_KEY` | — | The brain's [MCP server](MCP.md) and its key |
 
 With `BRAIN_MCP_URL` in the environment of the shared agentihooks MCP server, that server offers the brain's tools under the connector's name to the homes that name it: `kb_search` is `brain_kb_search` there and the feed is `brain://brain/feed`. The overlay registers the same server directly, so leave the address unset until reads through the shared server work; see [rollout](MCP.md#rollout-and-rollback).
