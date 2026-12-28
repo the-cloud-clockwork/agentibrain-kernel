@@ -196,7 +196,7 @@ def test_key_stays_off_process_command_lines(required, key):
     name, _ = required
     argv = _docker("exec", name, "sh", "-c", "cat /proc/[0-9]*/cmdline | tr '\\0' ' '")
     assert argv.returncode == 0, argv.stderr
-    assert "server.py" in argv.stdout
+    assert "python -m services.mcp --transport http --port 8080" in argv.stdout
     assert key not in argv.stdout
 
 
