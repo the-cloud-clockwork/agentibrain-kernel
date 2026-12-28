@@ -165,7 +165,9 @@
         "services/mcp/tests/test_transport.py::test_only_the_key_in_its_own_header_is_answered",
         "services/mcp/tests/test_transport.py::test_the_inbound_key_never_goes_upstream",
         "services/mcp/tests/test_transport.py::test_local_mode_asks_for_a_key_only_when_one_is_set",
-        "services/mcp/tests/test_transport.py::test_the_key_is_on_no_command_line"
+        "services/mcp/tests/test_transport.py::test_the_key_is_on_no_command_line",
+        "services/mcp/tests/test_discovery.py::test_required_mode_reads_the_router_token_and_refuses_a_missing_caller_token",
+        "services/mcp/tests/test_discovery.py::test_missing_router_configuration_refuses_required_mode_without_exposing_values"
       ]
     },
     {
@@ -205,7 +207,21 @@
         "tests/connector_host/test_brain_mcp_server.py::test_a_line_of_the_old_server_is_caught",
         "tests/connector_host/test_brain_mcp_server.py::test_instructions_past_their_limit_are_caught",
         "tests/connector_host/test_brain_mcp_server.py::test_a_blocking_tool_and_a_reader_without_its_hint_are_caught",
-        "tests/connector_host/test_brain_mcp_server.py::test_a_server_that_shows_errors_and_replaces_tools_is_caught"
+        "tests/connector_host/test_brain_mcp_server.py::test_a_server_that_shows_errors_and_replaces_tools_is_caught",
+        "tests/connector_host/test_mcp_lint_cli.py::test_the_installed_fastmcp_lint_command_accepts_the_brain_server"
+      ]
+    },
+    {
+      "id": "mcp-discovery",
+      "origin": "operator",
+      "behaviour": "The importable brain server exposes its package version, module-level asynchronous tools, brain tags and always-load search and feed; CLI inspect discovers its complete inventory and in-memory calls retain recorded answers.",
+      "seam": "FastMCP module discovery and client protocol",
+      "tests": [
+        "services/mcp/tests/test_discovery.py::test_the_importable_server_has_the_package_version_and_module_level_tools",
+        "services/mcp/tests/test_discovery.py::test_brain_tags_and_only_search_and_feed_always_load",
+        "services/mcp/tests/test_discovery.py::test_inspect_lists_the_complete_server_without_runtime_credentials",
+        "services/mcp/tests/test_discovery.py::test_every_tool_answers_its_recorded_fixture_through_the_client",
+        "services/mcp/tests/test_discovery.py::test_container_uses_the_module_http_entrypoint"
       ]
     },
     {
