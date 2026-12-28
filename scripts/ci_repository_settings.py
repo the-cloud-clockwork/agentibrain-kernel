@@ -29,6 +29,34 @@ def _admits(group: dict[str, Any]) -> bool:
     )
 
 
+def _access_problems(snapshot: dict[str, Any]) -> list[str]:
+    problems = []
+    for key, (label, approved) in ACCESS.items():
+        entries = snapshot.get(key)
+        if entries is None:
+            problems.append(f"the audit could not read the {label}")
+        elif entries != approved:
+            problems.append(f"{label} {entries} differ from the approved {label} {approved}")
+    return problems
+
+
+def _names(
+    pages: Callable[[str], list[Any]],
+    endpoint: str,
+    name: Callable[[dict[str, Any]], str | None],
+) -> list[str] | None:
+    try:
+        listing = pages(endpoint)
+    except subprocess.CalledProcessError as error:
+        if DENIED in (error.stderr or ""):
+            return None
+        raise
+    entries = [
+        entry for page in listing for entry in (page["runners"] if "runners" in page else page)
+    ]
+    return sorted(name(entry) or f"id {entry['id']}" for entry in entries)
+
+
 def check(snapshot: dict[str, Any]) -> list[str]:
     problems = []
     if snapshot.get("contributors", {}).get("approval_policy") != "all_external_contributors":
@@ -44,12 +72,7 @@ def check(snapshot: dict[str, Any]) -> list[str]:
     writers = snapshot.get("writers")
     if writers != WRITERS:
         problems.append(f"repository writers {writers} differ from the approved writers {WRITERS}")
-    for key, (label, approved) in ACCESS.items():
-        entries = snapshot.get(key)
-        if entries is None:
-            problems.append(f"the audit could not read the {label}")
-        elif entries != approved:
-            problems.append(f"{label} {entries} differ from the approved {label} {approved}")
+    problems.extend(_access_problems(snapshot))
     required = {
         "dev-no-delete": (
             "refs/heads/dev",
@@ -136,16 +159,7 @@ def read_repository(repository: str) -> dict[str, Any]:
         return gh("--paginate", "--slurp", endpoint)
 
     def names(endpoint: str, name: Callable[[dict[str, Any]], str | None]) -> list[str] | None:
-        try:
-            listing = pages(f"repos/{repository}/{endpoint}?per_page=100")
-        except subprocess.CalledProcessError as error:
-            if DENIED in (error.stderr or ""):
-                return None
-            raise
-        entries = [
-            entry for page in listing for entry in (page["runners"] if "runners" in page else page)
-        ]
-        return sorted(name(entry) or f"id {entry['id']}" for entry in entries)
+        return _names(pages, f"repos/{repository}/{endpoint}?per_page=100", name)
 
     owner = repository.split("/")[0]
     rules = [rule for page in pages(f"repos/{repository}/rulesets?per_page=100") for rule in page]
