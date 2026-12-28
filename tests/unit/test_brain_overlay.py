@@ -60,5 +60,4 @@ def test_the_sections_state_the_client_defaults() -> None:
     text = (BRAIN / ".claude" / "rules" / "brain-session-context.md").read_text(encoding="utf-8")
     defaults = hooks_env.client_defaults(None)
     assert f"up to {defaults['BRAIN_HOT_ARCS_TOP_N']} hot arcs" in text
-    assert f"every {defaults['BRAIN_REFRESH_TOOL_CALLS']} tool calls" in text
     assert f"{int(defaults['BRAIN_PAYLOAD_MAX_BYTES']):,} chars" in text

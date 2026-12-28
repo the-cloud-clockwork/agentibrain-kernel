@@ -176,7 +176,7 @@ def test_install_completes_the_brain_env(install_env, monkeypatch):
     assert assigned["BRAIN_HOT_ARCS_TOP_N"] == "5"
     assert assigned["BRAIN_HTTP_TIMEOUT"] == "3"
     assert assigned["BRAIN_PAYLOAD_MAX_BYTES"] == "1536"
-    assert assigned["BRAIN_REFRESH_TOOL_CALLS"] == "20"
+    assert "BRAIN_REFRESH_TOOL_CALLS" not in assigned
     assert assigned["BRAIN_SOURCE_TYPE"] == "file"
     assert not hooks_env.managed_env_path().exists()
     body = (install_env / ".env").read_text()
@@ -362,7 +362,6 @@ def test_env_sync_activates_brain_owned_client_defaults(monkeypatch, tmp_path):
         "BRAIN_HOT_ARCS_TOP_N",
         "BRAIN_HTTP_TIMEOUT",
         "BRAIN_PAYLOAD_MAX_BYTES",
-        "BRAIN_REFRESH_TOOL_CALLS",
         "BRAIN_SOURCE_TYPE",
     ):
         assert assigned[key]

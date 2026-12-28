@@ -60,7 +60,8 @@
       "behaviour": "A session and a sub agent read the brain at their start, and no count of tool calls makes either read it again.",
       "seam": "the entry point to the agentihooks host",
       "tests": [
-        "tests/connector_host/test_connector_host.py::test_a_session_and_its_sub_agent_read_the_brain_at_their_start_alone"
+        "tests/connector_host/test_connector_host.py::test_a_session_and_its_sub_agent_read_the_brain_at_their_start_alone",
+        "tests/unit/test_connector.py::test_no_count_of_tool_calls_asks_for_a_refresh"
       ]
     },
     {
