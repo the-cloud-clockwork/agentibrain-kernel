@@ -6,7 +6,7 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -76,7 +76,7 @@ def test_the_installed_package_is_discovered_and_serves_the_home(
     from hooks.connectors import brain, discovery
 
     assert discovery.installed()["brain"].value == "agentibrain.connector.entry:brain"
-    assert discovery.load("brain").every == 20
+    assert discovery.load("brain").every == 0
     assert brain.served(_caller(tmp_path, "one", repository))
 
 
@@ -102,12 +102,42 @@ def test_the_host_tells_a_session_its_context_through_every_event(
     api.answers["/signal"] = fixture("signal.json")
     assert said(contract.PROMPT) == [("alert", "[Disk full]\n\npublisher-0 has no room left.")]
     host.compact(caller)
-    assert host.due(caller) == ["brain"]
-    assert len(said(contract.REFRESH)) == len(first) + 1
+    assert host.due(caller) == []
+    assert len(said(contract.START)) == len(first) + 1
     status = host.status(caller, "brain")
     assert status["loaded"] and status["status"]["faults"] == [
         "BRAIN_URL is set and no BRAIN_HTTP_TOKEN: every request answers 401"
     ]
+
+
+@pytest.mark.feature("connector-start-only")
+def test_a_session_and_its_sub_agent_read_the_brain_at_their_start_alone(
+    api: Api, tmp_path: Path, repository: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hooks.connectors import lifecycle
+    from hooks.context import doctrine_triggers
+
+    monkeypatch.setenv("BRAIN_REFRESH_TOOL_CALLS", "20")
+    home = _caller(tmp_path, "three", repository).home
+    monkeypatch.setattr(doctrine_triggers, "session_home", lambda: home)
+    cwd = str(repository)
+
+    def asked(step: Callable[[], object]) -> list[str]:
+        api.asked.clear()
+        step()
+        return [path for path, _, _ in api.asked]
+
+    def forty_calls(**of: str) -> None:
+        for _ in range(40):
+            lifecycle.tool_call({"cwd": cwd, **of}, "three")
+
+    assert "/feed" in asked(lambda: lifecycle.start("three", cwd))
+    assert asked(forty_calls) == []
+    assert "/feed" in asked(lambda: lifecycle.start("helper", cwd))
+    assert asked(lambda: forty_calls(agent_id="helper")) == []
+    assert asked(lambda: lifecycle.compact("three", cwd)) == []
+    assert asked(forty_calls) == []
+    assert "/feed" in asked(lambda: lifecycle.start("three", cwd))
 
 
 @pytest.mark.feature("connector-status-proxy")

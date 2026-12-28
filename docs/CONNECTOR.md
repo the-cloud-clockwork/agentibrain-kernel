@@ -36,11 +36,12 @@ connectors:
 
 | Event | Text |
 |---|---|
-| Start | Project memory, what the brain finds for the title of the bound swarm task, the feed, an open alert |
+| Start of a session or a sub agent | Project memory, what the brain finds for the title of the bound swarm task, the feed, an open alert |
 | Prompt | An open alert, again at a later prompt while it stays open, two minutes apart at least |
-| Every `BRAIN_REFRESH_TOOL_CALLS` tool calls | What changed since the session was last told, alerts included |
-| After a compaction | Everything again |
+| Start after a compaction | Everything again |
+| `connector_refresh`, when an agent asks | What changed since the session was last told, alerts included |
 
+- No count of tool calls reads the brain: a session reads it at its start, and a prompt asks for an open alert only. An alert that opens in a long run is told at the next prompt or start. A profile that sets `every` for the connector brings a count back.
 - The text goes to the session itself, never to a broadcast channel: a channel reaches the sessions of every project.
 - A session of a project gets that project's arcs and lessons, and the operator's intent only when it names the project. A session outside any project gets the feed of the whole fleet, and so does every session with `BRAIN_PROJECT_SCOPE=off`.
 - Five hot arcs are shown, one for each title. Titles that differ only in case, spaces or punctuation count as the same. Arcs of the session's own repository come before hotter ones.
@@ -60,7 +61,6 @@ The connector reads the environment only. agentihooks puts the values of `~/.age
 | `BRAIN_SOURCE_TYPE`, `BRAIN_SOURCE_PATH` | `file`, `~/.agentihooks/brain-feed` | The feed folder, read when there is no address |
 | `BRAIN_HOT_ARCS_TOP_N` | `5` | Arcs shown; `0` shows all |
 | `BRAIN_PAYLOAD_MAX_BYTES` | `1536` | Longest text of one entry, in characters; `0` for no limit |
-| `BRAIN_REFRESH_TOOL_CALLS` | `20` | Tool calls between two refreshes; `every` in the profile wins |
 | `BRAIN_HTTP_TIMEOUT` | `3` | Seconds for one request, four at most |
 | `BRAIN_PROJECT_SCOPE` | `strict` | `off` for the fleet's feed; any other word is `strict` |
 | `BRAIN_PROJECT_MEMORY_STALE_SECONDS` | `86400` | How long a kept answer may stand in |

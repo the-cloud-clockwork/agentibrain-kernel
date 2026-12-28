@@ -351,6 +351,12 @@ def test_a_refresh_tells_only_what_changed(api: Api, hosted: Callable[..., Host]
     assert _messages(brain.refresh(event)) == ["[Deploy window]\nThe window moved again."]
 
 
+@pytest.mark.feature("connector-start-only")
+def test_no_count_of_tool_calls_asks_for_a_refresh(hosted: Callable[..., Host]) -> None:
+    """The file of an older install still names a pace, and agentihooks takes 0 as never."""
+    assert Brain(hosted(BRAIN_REFRESH_TOOL_CALLS="20")).every == 0
+
+
 @pytest.mark.feature("connector-told-once")
 def test_a_compaction_makes_everything_news_again(api: Api, hosted: Callable[..., Host]) -> None:
     api.projects[WIDGETS.id] = fixture("project.json")

@@ -95,9 +95,10 @@ class Together:
 
 
 class Brain:
+    every = 0
+
     def __init__(self, host: Host) -> None:
         self._host = host
-        self.every = self._settings().every
 
     def _settings(self) -> Settings:
         return configured.read(self._host.environment())
@@ -144,7 +145,6 @@ class Brain:
             "address": _place(settings.url) or str(settings.folder or ""),
             "entries": len(entries),
             "hot_arcs": settings.arcs,
-            "refresh_tool_calls": settings.every,
             "project_scope": "strict" if settings.scoped else "off",
             "alerts": settings.alerts,
             "mcp": _place(settings.mcp_url),
