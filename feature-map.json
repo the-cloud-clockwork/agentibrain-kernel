@@ -55,6 +55,15 @@
       ]
     },
     {
+      "id": "connector-start-only",
+      "origin": "operator",
+      "behaviour": "A session and a sub agent read the brain at their start, and no count of tool calls makes either read it again.",
+      "seam": "the entry point to the agentihooks host",
+      "tests": [
+        "tests/connector_host/test_connector_host.py::test_a_session_and_its_sub_agent_read_the_brain_at_their_start_alone"
+      ]
+    },
+    {
       "id": "connector-outage",
       "origin": "operator",
       "behaviour": "While the brain is away a new session gets the last good answer, marked as stale and without expired entries.",
