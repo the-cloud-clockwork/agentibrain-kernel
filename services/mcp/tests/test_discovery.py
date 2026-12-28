@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from importlib.metadata import version
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -63,9 +64,7 @@ async def test_brain_tags_and_only_search_and_feed_always_load() -> None:
 def test_inspect_lists_the_complete_server_without_runtime_credentials() -> None:
     done = subprocess.run(
         [
-            sys.executable,
-            "-m",
-            "fastmcp",
+            str(Path(sys.executable).with_name("fastmcp")),
             "inspect",
             f"{APP / 'server.py'}:mcp",
             "--format",
