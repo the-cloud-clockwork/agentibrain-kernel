@@ -9,7 +9,7 @@ on:
         description: Security fault plant
         type: choice
         default: none
-        options: [none, settings-drift, approval-drift, writer-drift, runner-group-drift, required_status_checks, pull_request, merge_queue]
+        options: [none, settings-drift, approval-drift, writer-drift, runner-group-drift, deploy-key-drift, invitation-drift, repository-runner-drift, required_status_checks, pull_request, merge_queue]
 
 permissions:
   contents: read
@@ -67,6 +67,12 @@ jobs:
           elif plant == 'runner-group-drift':
               group = next(group for group in snapshot['runner_groups'] if group['name'] == 'anton-oss')
               group['visibility'] = 'all'
+          elif plant == 'deploy-key-drift':
+              snapshot['deploy_keys'].append('planted-deploy-key')
+          elif plant == 'invitation-drift':
+              snapshot['invitations'].append('planted-invitee')
+          elif plant == 'repository-runner-drift':
+              snapshot['repository_runners'].append('planted-runner')
           else:
               dev = next(rule for rule in snapshot['rulesets'] if rule['name'] == 'dev-no-delete')
               dev['rules'] = [rule for rule in dev['rules'] if rule['type'] != plant]
