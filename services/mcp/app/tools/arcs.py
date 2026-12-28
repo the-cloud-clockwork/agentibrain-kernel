@@ -178,93 +178,92 @@ async def brain_get_arc(cluster_id: str) -> str:
     return json.dumps({"error": f"cluster_id not found: {cluster_id}"})
 
 
-def register(mcp: FastMCP):
-    """Register brain arc tools on a FastMCP server."""
+async def brain_search_arcs(
+    query: str,
+    top_k: int = 5,
+    min_heat: int = 0,
+    min_score: float = 0.0,
+    project: str = "",
+    expand_graph: bool = False,
+) -> str:
+    """Semantic search over brain arcs using pgvector.
 
-    @mcp.tool(annotations=READS)
-    async def brain_search_arcs(
-        query: str,
-        top_k: int = 5,
-        min_heat: int = 0,
-        min_score: float = 0.0,
-        project: str = "",
-        expand_graph: bool = False,
-    ) -> str:
-        """Semantic search over brain arcs using pgvector.
+    Searches the content_embeddings table where producer='brain-arc' and
+    returns ranked arcs with cosine-similarity scores. Used by /replay skill
+    and any agent asking "do what we did for X, but for Y".
 
-        Searches the content_embeddings table where producer='brain-arc' and
-        returns ranked arcs with cosine-similarity scores. Used by /replay skill
-        and any agent asking "do what we did for X, but for Y".
+    Args:
+        query: Natural language description of the arc you want to find.
+        top_k: Max number of arcs to return. Default 5.
+        min_heat: Filter out arcs whose INDEXED heat is below this. Default 0
+                  (no filtering) — results are ranked by similarity instead.
+                  The heat carried in the index is a snapshot taken when the
+                  arc was last embedded, while heat is recomputed every tick,
+                  so the indexed value goes stale and cannot be trusted as a
+                  filter: a freshly-ticked arc is still 0, and a promoted arc
+                  sitting in frontal-lobe/conscious can read 0 here. Raise it
+                  only when you deliberately want the stale-heat cut.
+        min_score: Minimum cosine similarity (0.0-1.0). Default 0.0.
+        project: Canonical project id, e.g. "github.com/owner/repo". Only
+                 arcs grouped under exactly that project are returned; a
+                 text mention of the repo is not a match. Empty searches all.
+        expand_graph: Include authorized connected history and its evidence paths.
+    """
+    if not EMBED_KEY:
+        return json.dumps({"error": "EMBEDDINGS_API_KEY not set"})
 
-        Args:
-            query: Natural language description of the arc you want to find.
-            top_k: Max number of arcs to return. Default 5.
-            min_heat: Filter out arcs whose INDEXED heat is below this. Default 0
-                      (no filtering) — results are ranked by similarity instead.
-                      The heat carried in the index is a snapshot taken when the
-                      arc was last embedded, while heat is recomputed every tick,
-                      so the indexed value goes stale and cannot be trusted as a
-                      filter: a freshly-ticked arc is still 0, and a promoted arc
-                      sitting in frontal-lobe/conscious can read 0 here. Raise it
-                      only when you deliberately want the stale-heat cut.
-            min_score: Minimum cosine similarity (0.0-1.0). Default 0.0.
-            project: Canonical project id, e.g. "github.com/owner/repo". Only
-                     arcs grouped under exactly that project are returned; a
-                     text mention of the repo is not a match. Empty searches all.
-            expand_graph: Include authorized connected history and its evidence paths.
-        """
-        if not EMBED_KEY:
-            return json.dumps({"error": "EMBEDDINGS_API_KEY not set"})
+    body = {
+        "query": query,
+        "producer": "brain-arc",
+        "limit": max(top_k * 3, 15),
+        "min_score": min_score,
+        "project_id": project or None,
+    }
+    raw = await http_request(
+        "POST",
+        f"{EMBED_URL.rstrip('/')}/search",
+        headers=_headers(),
+        body=body,
+        timeout=15,
+    )
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return json.dumps({"error": "invalid response", "raw": raw[:500]})
 
-        body = {
-            "query": query,
-            "producer": "brain-arc",
-            "limit": max(top_k * 3, 15),
-            "min_score": min_score,
-            "project_id": project or None,
-        }
-        raw = await http_request(
-            "POST",
-            f"{EMBED_URL.rstrip('/')}/search",
-            headers=_headers(),
-            body=body,
-            timeout=15,
-        )
+    if "error" in data:
+        return json.dumps(data)
+
+    results = data.get("results") or []
+    filtered = []
+    for r in results:
+        meta = r.get("metadata") or {}
         try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            return json.dumps({"error": "invalid response", "raw": raw[:500]})
+            heat = int(meta.get("heat", 0))
+        except (TypeError, ValueError):
+            heat = 0
+        if heat < min_heat:
+            continue
+        filtered.append(
+            {
+                "cluster_id": r.get("key"),
+                "title": meta.get("title", "") or r.get("key"),
+                "region": meta.get("region", ""),
+                "heat": heat,
+                "status": meta.get("status", ""),
+                "path": meta.get("path", ""),
+                "projects": meta.get("projects", []),
+                "score": r.get("score", 0.0),
+                "preview": (r.get("text_preview") or "")[:200],
+            }
+        )
+        if len(filtered) >= top_k:
+            break
 
-        if "error" in data:
-            return json.dumps(data)
+    return await _search_response(query, filtered, project, expand_graph)
 
-        results = data.get("results") or []
-        filtered = []
-        for r in results:
-            meta = r.get("metadata") or {}
-            try:
-                heat = int(meta.get("heat", 0))
-            except (TypeError, ValueError):
-                heat = 0
-            if heat < min_heat:
-                continue
-            filtered.append(
-                {
-                    "cluster_id": r.get("key"),
-                    "title": meta.get("title", "") or r.get("key"),
-                    "region": meta.get("region", ""),
-                    "heat": heat,
-                    "status": meta.get("status", ""),
-                    "path": meta.get("path", ""),
-                    "projects": meta.get("projects", []),
-                    "score": r.get("score", 0.0),
-                    "preview": (r.get("text_preview") or "")[:200],
-                }
-            )
-            if len(filtered) >= top_k:
-                break
 
-        return await _search_response(query, filtered, project, expand_graph)
-
-    for tool in (brain_read_detail, brain_get_arc):
-        mcp.tool(annotations=READS)(tool)
+def register(mcp: FastMCP) -> None:
+    mcp.tool(annotations=READS, tags={"brain"})(brain_search_arcs)
+    mcp.tool(annotations=READS, tags={"brain"})(brain_read_detail)
+    mcp.tool(annotations=READS, tags={"brain"})(brain_get_arc)

@@ -18,14 +18,17 @@ class Refused(ValueError):
 
 
 def inbound_key(env: Mapping[str, str]) -> str:
-    """The key a caller must send, empty when none is asked for."""
-    mode, key = env.get("MCP_AUTH_MODE", REQUIRED), env.get("MCP_PROXY_API_KEY", "")
+    mode = env.get("MCP_AUTH_MODE", REQUIRED)
     if mode not in (REQUIRED, LOCAL):
         raise Refused(f"MCP_AUTH_MODE={mode} is not required or local, refusing to start")
-    if mode == REQUIRED and not key:
-        raise Refused(
-            "MCP_AUTH_MODE=required: MCP_PROXY_API_KEY is absent or empty, refusing to start"
-        )
+    key = env.get("MCP_PROXY_API_KEY", "")
+    if mode == REQUIRED:
+        key = env.get("MCP_PROXY_API_KEY", env.get("KB_ROUTER_TOKEN", ""))
+        if not key:
+            raise Refused(
+                "MCP_AUTH_MODE=required: KB_ROUTER_TOKEN or legacy MCP_PROXY_API_KEY "
+                "is absent or empty, refusing to start"
+            )
     return key
 
 
@@ -46,14 +49,20 @@ class _KeyHeader:
 
 
 class InboundKey(TokenVerifier):
-    def __init__(self, key: str) -> None:
+    def __init__(self, key: str, *, legacy: bool = True) -> None:
         super().__init__()
         self._key = key.encode()
+        self._legacy = legacy
 
     def get_middleware(self) -> list[Middleware]:
-        return [Middleware(_KeyHeader), *super().get_middleware()]
+        headers = [Middleware(_KeyHeader)] if self._legacy else []
+        return [*headers, *super().get_middleware()]
 
     async def verify_token(self, token: str) -> AccessToken | None:
         if not secrets.compare_digest(token.encode(), self._key):
             return None
-        return AccessToken(token=token, client_id="mcp-proxy-api-key", scopes=[])
+        return AccessToken(
+            token=token,
+            client_id="mcp-proxy-api-key" if self._legacy else "brain-router",
+            scopes=[],
+        )

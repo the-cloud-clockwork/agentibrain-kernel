@@ -65,7 +65,7 @@ async def recall(
 
 
 def register(mcp: FastMCP) -> None:
-    mcp.resource("brain://feed", mime_type="application/json")(feed)
-    mcp.resource("brain://arc/{cluster_id}", mime_type="application/json")(arc)
-    mcp.resource("brain://vault/{path*}", mime_type="text/markdown")(vault_file)
-    mcp.prompt()(recall)
+    mcp.resource("brain://feed", mime_type="application/json", tags={"brain"})(feed)
+    mcp.resource("brain://arc/{cluster_id}", mime_type="application/json", tags={"brain"})(arc)
+    mcp.resource("brain://vault/{path*}", mime_type="text/markdown", tags={"brain"})(vault_file)
+    mcp.prompt(tags={"brain"})(recall)
