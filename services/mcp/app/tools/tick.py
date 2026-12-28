@@ -107,37 +107,7 @@ async def brain_tick(
         result["note"] = f"enqueued job {job_id}; poll GET /tick/{job_id} for status"
         return json.dumps(result, indent=2)
 
-    # Poll until terminal or timeout. No shared poll helper exists — inline.
-    # "unknown" (job not found in any queue dir) is treated as terminal after
-    # a short grace: request files are never pruned, so a persistent "unknown"
-    # means the id is stale/consumed, not in-flight — polling it to the full
-    # timeout would burn `timeout` seconds and then falsely report "queued".
-    elapsed = 0
-    status = result["status"]
-    unknown_streak = 0
-    last_error = ""
-    while status not in _TERMINAL and elapsed < timeout:
-        await asyncio.sleep(_POLL_INTERVAL)
-        elapsed += _POLL_INTERVAL
-        sraw = await http_request(
-            "GET",
-            f"{BRAIN_API_URL.rstrip('/')}/tick/{job_id}",
-            headers=_headers(),
-            timeout=15,
-        )
-        try:
-            payload = json.loads(sraw)
-        except json.JSONDecodeError:
-            continue
-        status = payload.get("status", status)
-        last_error = payload.get("last_error", "")
-        if status == "unknown":
-            unknown_streak += 1
-            if unknown_streak >= 2:  # ~6s of "not found" — stop, don't hang
-                break
-        else:
-            unknown_streak = 0
-
+    status, elapsed, last_error = await _poll_tick(job_id, result["status"], timeout)
     result["status"] = status
     result["waited"] = True
     result["waited_seconds"] = elapsed
@@ -163,6 +133,34 @@ async def brain_tick(
             f"poll GET /tick/{job_id} or just retry your query shortly"
         )
     return json.dumps(result, indent=2)
+
+
+async def _poll_tick(job_id: str, status: str, timeout: int) -> tuple[str, int, str]:
+    elapsed = 0
+    unknown_streak = 0
+    last_error = ""
+    while status not in _TERMINAL and elapsed < timeout:
+        await asyncio.sleep(_POLL_INTERVAL)
+        elapsed += _POLL_INTERVAL
+        sraw = await http_request(
+            "GET",
+            f"{BRAIN_API_URL.rstrip('/')}/tick/{job_id}",
+            headers=_headers(),
+            timeout=15,
+        )
+        try:
+            payload = json.loads(sraw)
+        except json.JSONDecodeError:
+            continue
+        status = payload.get("status", status)
+        last_error = payload.get("last_error", "")
+        if status == "unknown":
+            unknown_streak += 1
+            if unknown_streak >= 2:
+                break
+        else:
+            unknown_streak = 0
+    return status, elapsed, last_error
 
 
 def register(mcp: FastMCP) -> None:
