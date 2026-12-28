@@ -171,7 +171,7 @@ docker compose logs --since 2m <service>     # or: kubectl logs
 - `agentihooks-bundle` — clones `agentibrain/profiles/brain/` at install time.
 - Wheel installs get the same profile via `agentibrain install`, which also completes
   `~/.agentibrain/.env` with `BRAIN_URL` beside the bearer and every brain client setting
-  consumed by agentihooks (`BRAIN_*` and `AMYGDALA_*`) at its default.
+  consumed by agentihooks (`BRAIN_*`) at its default.
   agentihooks reads that file directly (`AGENTIBRAIN_HOME`, default `~/.agentibrain`) and
   adopts only those keys, so each has one home and cannot go stale in a copy.
 - External users — `git clone` → `./local/bootstrap.sh` → `docker compose up -d` (or use the Helm charts for K8s).

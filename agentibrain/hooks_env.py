@@ -12,7 +12,14 @@ from pathlib import Path
 
 MANAGED_ENV_NAME = "agentibrain.env"
 OUTBOX_DIRS = ("brain-outbox", "brain-outbox-backlog")
-RETIRED = frozenset({"BRAIN_REFRESH_INTERVAL", "BRAIN_REFRESH_TOOL_CALLS"})
+RETIRED = frozenset(
+    {
+        "AMYGDALA_ENABLED",
+        "AMYGDALA_SIGNAL_PATH",
+        "BRAIN_REFRESH_INTERVAL",
+        "BRAIN_REFRESH_TOOL_CALLS",
+    }
+)
 
 
 def hooks_home() -> Path:
@@ -40,8 +47,6 @@ def client_defaults(vault_path: Path | None) -> dict[str, str]:
         "BRAIN_SOURCE_TYPE": "file",
         "BRAIN_SOURCE_PATH": str(feed) if feed else "",
         "BRAIN_ENABLED": "true",
-        "AMYGDALA_ENABLED": "true",
-        "AMYGDALA_SIGNAL_PATH": str(feed / "amygdala-active.md") if feed else "",
         "BRAIN_WRITER_ENABLED": "true",
         "BRAIN_WRITER_MAX_MARKERS": "5",
         "BRAIN_WRITER_OUTBOX": str(hooks_home() / OUTBOX_DIRS[0]),

@@ -3,29 +3,24 @@
     {
       "id": "connector-block-parity",
       "origin": "operator",
-      "behaviour": "The connector's feed, project and alert blocks equal those of the agentihooks adapter byte for byte.",
+      "behaviour": "The connector's feed and project blocks equal those of the agentihooks adapter byte for byte, and every severity has its place in the contract.",
       "seam": "feed and prompt events to connector blocks",
       "tests": [
         "tests/connector_host/test_connector_host.py::test_the_recorded_blocks_are_what_the_adapter_says",
         "tests/unit/test_connector.py::test_the_feed_over_http_reads_as_the_adapter_wrote_it",
         "tests/unit/test_connector.py::test_the_feed_of_a_folder_reads_as_the_adapter_wrote_it",
         "tests/unit/test_connector.py::test_the_project_block_reads_as_the_adapter_wrote_it",
-        "tests/unit/test_connector.py::test_the_alert_reads_as_the_adapter_wrote_it"
+        "tests/unit/test_connector.py::test_every_severity_has_its_place_in_the_contract"
       ]
     },
     {
-      "id": "connector-alert",
+      "id": "connector-no-alert",
       "origin": "operator",
-      "behaviour": "An open signal is told at a session's next prompt or refresh, repeated at later prompts two minutes apart, and told again when it closed and came back.",
+      "behaviour": "An open signal is told to no session and never asked for; agents read alerts with the brain's tools.",
       "seam": "feed and prompt events to connector blocks",
       "tests": [
-        "tests/unit/test_connector.py::test_an_alert_is_told_once_and_again_after_it_closed",
-        "tests/unit/test_connector.py::test_every_severity_has_its_place_in_the_contract",
-        "tests/unit/test_connector.py::test_an_open_alert_is_repeated_at_a_later_prompt",
-        "tests/unit/test_connector.py::test_an_alert_reaches_a_long_run_at_its_refresh",
-        "tests/unit/test_connector.py::test_a_brain_that_is_away_does_not_close_an_alert",
-        "tests/unit/test_connector.py::test_an_alert_comes_from_the_signal_file_without_an_address",
-        "tests/unit/test_connector.py::test_no_alert_is_asked_for_where_they_are_off"
+        "tests/unit/test_connector.py::test_an_open_signal_is_neither_looked_for_nor_told",
+        "tests/unit/test_connector.py::test_a_signal_file_is_not_told_without_an_address"
       ]
     },
     {

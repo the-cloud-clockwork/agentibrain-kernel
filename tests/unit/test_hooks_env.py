@@ -252,6 +252,7 @@ def test_install_migrates_previous_brain_client_defaults(running_checkout):
     env.write_text(
         "KB_ROUTER_TOKEN=t\nBRAIN_HOT_ARCS_TOP_N=10\n"
         "BRAIN_REFRESH_INTERVAL=30\nBRAIN_REFRESH_TOOL_CALLS=20\n"
+        "AMYGDALA_ENABLED=true\nAMYGDALA_SIGNAL_PATH=/vault/brain-feed/amygdala-active.md\n"
     )
 
     result = CliRunner().invoke(cli.main, ["install", "--no-stack", "--no-link"])
@@ -260,6 +261,7 @@ def test_install_migrates_previous_brain_client_defaults(running_checkout):
     body = env.read_text()
     assert "BRAIN_HOT_ARCS_TOP_N=5\n" in body
     assert "BRAIN_REFRESH_" not in body
+    assert "AMYGDALA_ENABLED" not in body and "\nAMYGDALA_SIGNAL_PATH=" not in body
 
 
 @pytest.mark.feature("hot-arcs-default")

@@ -77,7 +77,6 @@ def hosted(api: Api, tmp_path: Path) -> Callable[..., Host]:
             "AGENTIHOOKS_HOME": str(tmp_path / "hooks"),
             "BRAIN_URL": api.url,
             "BRAIN_HTTP_TOKEN": "bearer-of-the-test",
-            "AMYGDALA_ENABLED": "true",
         }
         return Host(base | env, {"/work/widgets": WIDGETS, "/work/other": OTHER})
 
@@ -124,31 +123,6 @@ def test_the_project_block_reads_as_the_adapter_wrote_it(
 
 
 @pytest.mark.feature("connector-block-parity")
-def test_the_alert_reads_as_the_adapter_wrote_it(api: Api, hosted: Callable[..., Host]) -> None:
-    api.answers["/signal"] = fixture("signal.json")
-    (told,) = Brain(hosted()).prompt(Event())
-    assert [{"message": told.message, "severity": told.severity}] == RECORDED["alert"]
-
-
-# ── alerts ───────────────────────────────────────────────────────────
-
-
-@pytest.mark.feature("connector-alert")
-def test_an_alert_is_told_once_and_again_after_it_closed(
-    api: Api, hosted: Callable[..., Host]
-) -> None:
-    brain, event = Brain(hosted()), Event()
-    assert brain.prompt(event) == []
-    api.answers["/signal"] = fixture("signal.json")
-    assert len(brain.prompt(event)) == 1
-    assert brain.prompt(event) == []
-    api.answers["/signal"] = {"active": False}
-    assert brain.prompt(event) == []
-    api.answers["/signal"] = fixture("signal.json")
-    assert len(brain.prompt(event)) == 1
-
-
-@pytest.mark.feature("connector-alert")
 @pytest.mark.parametrize(
     ("given", "told"),
     [
@@ -162,49 +136,31 @@ def test_an_alert_is_told_once_and_again_after_it_closed(
 def test_every_severity_has_its_place_in_the_contract(
     api: Api, hosted: Callable[..., Host], given: str, told: str
 ) -> None:
-    api.answers["/signal"] = fixture("signal.json") | {"severity": given}
-    assert [block.severity for block in Brain(hosted()).prompt(Event())] == [told]
+    entry = {"id": "one", "title": "One", "content": "Told.", "severity": given}
+    api.answers["/feed"] = {"entries": [entry]}
+    assert [block.severity for block in Brain(hosted()).start(Event("/nowhere"))] == [told]
 
 
-@pytest.mark.feature("connector-alert")
-def test_an_open_alert_is_repeated_at_a_later_prompt(
-    api: Api, hosted: Callable[..., Host], monkeypatch
-) -> None:
-    api.answers["/signal"] = fixture("signal.json")
-    brain, event, now = Brain(hosted()), Event(), source.time.time()
-    monkeypatch.setattr(source.time, "time", lambda: now)
-    assert len(brain.prompt(event)) == 1
-    monkeypatch.setattr(source.time, "time", lambda: now + 119)
-    assert brain.prompt(event) == []
-    monkeypatch.setattr(source.time, "time", lambda: now + 120)
-    assert [block.title for block in brain.refresh(event) if block.title == "Disk full"] == []
-    assert len(brain.prompt(event)) == 1
-    assert brain.prompt(event) == []
+# ── alerts ───────────────────────────────────────────────────────────
 
 
-@pytest.mark.feature("connector-alert")
-def test_an_alert_reaches_a_long_run_at_its_refresh(api: Api, hosted: Callable[..., Host]) -> None:
-    brain, event = Brain(hosted()), Event()
-    brain.start(event)
-    api.answers["/signal"] = fixture("signal.json")
-    assert [block.severity for block in brain.refresh(event)] == ["critical"]
-
-
-@pytest.mark.feature("connector-alert")
-def test_a_brain_that_is_away_does_not_close_an_alert(
+@pytest.mark.feature("connector-no-alert")
+def test_an_open_signal_is_neither_looked_for_nor_told(
     api: Api, hosted: Callable[..., Host]
 ) -> None:
+    """The file of an older install still turns alerts on; agents read them with the brain's tools."""
     api.answers["/signal"] = fixture("signal.json")
-    brain, event = Brain(hosted()), Event()
-    brain.prompt(event)
-    api.answers["/signal"] = 503
-    assert brain.prompt(event) == []
-    api.answers["/signal"] = fixture("signal.json")
-    assert brain.prompt(event) == []
+    brain, event = Brain(hosted(AMYGDALA_ENABLED="true")), Event()
+    said = brain.start(event)
+    assert "[Deploy window]" in "\n".join(_messages(said))
+    assert brain.prompt(event) == [] and brain.refresh(event) == []
+    assert not any(block.title == "Disk full" for block in said)
+    assert "/signal" not in [path for path, _, _ in api.asked]
+    assert "alerts" not in brain.status(event)
 
 
-@pytest.mark.feature("connector-alert")
-def test_an_alert_comes_from_the_signal_file_without_an_address(tmp_path: Path) -> None:
+@pytest.mark.feature("connector-no-alert")
+def test_a_signal_file_is_not_told_without_an_address(tmp_path: Path) -> None:
     signal = tmp_path / "amygdala-active.md"
     signal.write_text("---\nseverity: nuclear\ntitle: Key exposed\n---\n\nRotate it.\n")
     env = {
@@ -214,17 +170,7 @@ def test_an_alert_comes_from_the_signal_file_without_an_address(tmp_path: Path) 
         "AMYGDALA_SIGNAL_PATH": str(signal),
     }
     brain, event = Brain(Host(env)), Event()
-    (told,) = brain.prompt(event)
-    assert (told.message, told.severity) == ("[Key exposed]\n\nRotate it.", "critical")
-    signal.unlink()
-    assert brain.prompt(event) == []
-
-
-@pytest.mark.feature("connector-alert")
-def test_no_alert_is_asked_for_where_they_are_off(api: Api, hosted: Callable[..., Host]) -> None:
-    api.answers["/signal"] = fixture("signal.json")
-    assert Brain(hosted(AMYGDALA_ENABLED="false")).prompt(Event()) == []
-    assert api.asked == []
+    assert brain.start(event) == [] and brain.prompt(event) == []
 
 
 # ── the session's own project ────────────────────────────────────────
@@ -360,7 +306,6 @@ def test_no_count_of_tool_calls_asks_for_a_refresh(hosted: Callable[..., Host]) 
 @pytest.mark.feature("connector-told-once")
 def test_a_compaction_makes_everything_news_again(api: Api, hosted: Callable[..., Host]) -> None:
     api.projects[WIDGETS.id] = fixture("project.json")
-    api.answers["/signal"] = fixture("signal.json")
     brain, event = Brain(hosted()), Event()
     first = brain.start(event)
     brain.compact(event)
@@ -406,7 +351,7 @@ def test_an_expired_entry_is_not_told_from_the_kept_answer(
 def test_a_brain_never_reached_tells_nothing_and_raises_nothing(
     api: Api, hosted: Callable[..., Host]
 ) -> None:
-    api.answers.update({"/feed": 503, "/signal": 503})
+    api.answers["/feed"] = 503
     api.projects[WIDGETS.id] = 503
     brain = Brain(hosted())
     assert brain.start(Event()) == [] and brain.refresh(Event()) == []

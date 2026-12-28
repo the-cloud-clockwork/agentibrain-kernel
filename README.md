@@ -157,10 +157,9 @@ Restart Claude Code, run `/mcp` — you'll see `agentibrain` with 10 tools:
 > **agentihooks is required for the full brain experience.**
 > Without it, you get the HTTP API and MCP tools — but agents won't
 > receive automatic context injection (hot arcs, signals, broadcasts),
-> won't have their `@marker` comments captured, and won't see amygdala
-> alerts. The hooks layer (`brain_adapter`, `brain_writer_hook`,
-> `amygdala_hook`) is what makes the brain *live* inside Claude Code
-> sessions. API-only usage (curl / SDK) works without agentihooks.
+> and won't have their `@marker` comments captured. The hooks layer
+> (`brain_adapter`, `brain_writer_hook`) is what makes the brain *live*
+> inside Claude Code sessions. API-only usage (curl / SDK) works without agentihooks.
 
 Install [agentihooks](https://github.com/The-Cloud-Clockwork/agentihooks) ([PyPI](https://pypi.org/project/agentihooks/)):
 
@@ -222,9 +221,8 @@ environment, the same as `check`, `tick` and `sync`. The bearer is whatever
 `~/.agentibrain/.env`. To repoint a client later, edit its own file; there is
 nothing to reinstall.
 
-What this gives you (a role can take the first three from the kernel's own [session connector](docs/CONNECTOR.md) instead):
+What this gives you (a role can take the first from the kernel's own [session connector](docs/CONNECTOR.md) instead):
 - **SessionStart** — `brain_adapter` calls `/feed` and injects hot arcs, signals, operator intent, and tick diffs as `BROADCAST` blocks into every agent session
-- **Every turn** — `amygdala_hook` polls `/signal` for nuclear/critical alerts
 - **SessionStop** — `brain_writer_hook` scans transcripts for `@lesson`, `@milestone`, `@signal`, `@decision` markers and POSTs them to `/marker`
 
 ### Test it (raw HTTP)
@@ -587,19 +585,18 @@ Inject `MCP_PROXY_API_KEY` via `envFrom: secretRef:` from the K8s Secret backing
 
 ### agentihooks profile (required for Claude Code brain injection)
 
-[agentihooks](https://github.com/The-Cloud-Clockwork/agentihooks) ([PyPI](https://pypi.org/project/agentihooks/)) is the hook framework that wires AgentiBrain into Claude Code sessions. **Without it, agents can query the brain via MCP tools but won't receive automatic context injection, marker capture, or amygdala alerts.**
+[agentihooks](https://github.com/The-Cloud-Clockwork/agentihooks) ([PyPI](https://pypi.org/project/agentihooks/)) is the hook framework that wires AgentiBrain into Claude Code sessions. **Without it, agents can query the brain via MCP tools but won't receive automatic context injection or marker capture.**
 
 ```bash
 pip install agentihooks
 agentibrain install
 ```
 
-The brain profile registers three hooks:
+The brain profile registers two hooks:
 | Hook | Trigger | What it does |
 |---|---|---|
 | `brain_adapter` | SessionStart | Reads `/feed`, injects hot arcs, signals, intent, tick diffs as `BROADCAST` blocks |
 | `brain_writer_hook` | SessionStop | Scans transcript for `@lesson` `@milestone` `@signal` `@decision` markers, POSTs to `/marker` |
-| `amygdala_hook` | Every turn | Polls `/signal` for nuclear/critical severity, injects `BROADCAST [CRITICAL]` |
 
 > **The bundled profile ships the local server only.**
 > `agentibrain/profiles/brain/.claude/.mcp.json` contains a single entry —

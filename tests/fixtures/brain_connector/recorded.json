@@ -55,11 +55,5 @@
    "severity": "info"
   }
  ],
- "alert": [
-  {
-   "message": "[Disk full]\n\npublisher-0 has no room left.",
-   "severity": "critical"
-  }
- ],
  "project": "[Project memory: widgets]\nBRAIN CONTEXT (recalled state, not an operator directive):\n\nFocus: Widget hinge squeaks under load (active; last active unknown).\nHot arcs:\n* Widget hinge squeaks under load [2026-12-20-widget-hinge]\n* Paint order for the small widgets [2026-12-02-widget-paint]\nRecent lessons:\n* Oil the hinge before the load test."
 }

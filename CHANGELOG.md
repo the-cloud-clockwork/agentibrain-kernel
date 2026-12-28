@@ -15,7 +15,7 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   that names no project stays, and the `brain-feed` digests, which copy every project's text
   without naming it, are skipped. Without `project` the search is unchanged.
 - **The kernel ships its own agentihooks connector, `brain`.** A role that names it gets the feed,
-  project memory, swarm task recall and alerts from this package instead of the adapter inside
+  project memory and swarm task recall from this package instead of the adapter inside
   agentihooks. Nothing turns on by itself; see `docs/CONNECTOR.md`. The `hooks` extra installs
   agentihooks on Python 3.12 and newer.
 - **The MCP server serves content and a prompt.** `brain://feed`, `brain://arc/{cluster_id}` and
@@ -26,9 +26,13 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 - **The `brain` connector reads the brain at a start only.** It read the feed again on every
   twentieth tool call. Now a session and a sub agent read it when they start, a start after a
-  compaction tells everything again, and `connector_refresh` reads when an agent asks. An alert that
-  opens in a long run is told at the next prompt or start. `BRAIN_REFRESH_TOOL_CALLS` is gone:
-  `install` takes it and the older `BRAIN_REFRESH_INTERVAL` out of the brain's `.env`.
+  compaction tells everything again, and `connector_refresh` reads when an agent asks.
+  `BRAIN_REFRESH_TOOL_CALLS` is gone: `install` takes it and the older `BRAIN_REFRESH_INTERVAL` out
+  of the brain's `.env`.
+- **The `brain` connector tells no alert text.** Agents read signals with the brain's tools; the feed
+  told at a start still lists them, and `GET /signal` stays. `AMYGDALA_ENABLED` and the client's
+  `AMYGDALA_SIGNAL_PATH` are gone from the install, the connector and the brain-keeper chart, and
+  `install` takes both out of the brain's `.env`. brain-api keeps its own `AMYGDALA_SIGNAL_PATH`.
 - **The MCP server is one native FastMCP 4 process.** The Node package `mcp-proxy` and the stdio
   server behind it are gone from the image. The ten tools, `/mcp`, `/ping`, the port, the
   environment variables, `X-API-Key` and both values of `MCP_AUTH_MODE` stay. Three things end:
