@@ -59,12 +59,8 @@ def configured_server() -> FastMCP:
     try:
         key = inbound_key(os.environ)
     except Refused:
-        key = ""
-    return build_server(
-        key,
-        legacy="MCP_PROXY_API_KEY" in os.environ,
-        required=os.environ.get("MCP_AUTH_MODE", "required") != "local",
-    )
+        return build_server(required=True)
+    return build_server(key, legacy="MCP_PROXY_API_KEY" in os.environ)
 
 
 mcp = configured_server()
