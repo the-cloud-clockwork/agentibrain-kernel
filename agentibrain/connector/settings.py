@@ -24,7 +24,6 @@ class Settings:
     folder: Path | None
     arcs: int
     entry_size: int
-    every: int
     alerts: bool
     signal_file: Path | None
     scoped: bool
@@ -63,7 +62,6 @@ def read(env: Mapping[str, str]) -> Settings:
         folder=folder,
         arcs=int(value("BRAIN_HOT_ARCS_TOP_N")),
         entry_size=int(value("BRAIN_PAYLOAD_MAX_BYTES")),
-        every=max(1, int(value("BRAIN_REFRESH_TOOL_CALLS"))),
         alerts=_on(env.get("AMYGDALA_ENABLED", "false")),
         signal_file=Path(signal).expanduser() if signal else None,
         scoped=env.get("BRAIN_PROJECT_SCOPE", "").strip().lower() != "off",

@@ -12,6 +12,7 @@ from pathlib import Path
 
 MANAGED_ENV_NAME = "agentibrain.env"
 OUTBOX_DIRS = ("brain-outbox", "brain-outbox-backlog")
+RETIRED = frozenset({"BRAIN_REFRESH_INTERVAL", "BRAIN_REFRESH_TOOL_CALLS"})
 
 
 def hooks_home() -> Path:
@@ -36,7 +37,6 @@ def client_defaults(vault_path: Path | None) -> dict[str, str]:
         "BRAIN_HTTP_TIMEOUT": "3",
         "BRAIN_HTTP_TOKEN": "",
         "BRAIN_PAYLOAD_MAX_BYTES": "1536",
-        "BRAIN_REFRESH_TOOL_CALLS": "20",
         "BRAIN_SOURCE_TYPE": "file",
         "BRAIN_SOURCE_PATH": str(feed) if feed else "",
         "BRAIN_ENABLED": "true",
@@ -51,22 +51,16 @@ def client_defaults(vault_path: Path | None) -> dict[str, str]:
 def migrate_client_defaults(env_path: Path) -> list[str]:
     if not env_path.is_file():
         return []
-    lines = env_path.read_text(encoding="utf-8").splitlines()
-    has_tool_refresh = any(line.startswith("BRAIN_REFRESH_TOOL_CALLS=") for line in lines)
     migrated = []
     output = []
-    for line in lines:
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        name = line.partition("=")[0]
+        if name in RETIRED:
+            migrated.append(name)
+            continue
         if line == "BRAIN_HOT_ARCS_TOP_N=10":
-            output.append("BRAIN_HOT_ARCS_TOP_N=5")
-            migrated.append("BRAIN_HOT_ARCS_TOP_N")
-            continue
-        if line.startswith("BRAIN_REFRESH_INTERVAL="):
-            if not has_tool_refresh:
-                value = line.split("=", 1)[1]
-                output.append(f"BRAIN_REFRESH_TOOL_CALLS={'20' if value == '30' else value}")
-                has_tool_refresh = True
-            migrated.append("BRAIN_REFRESH_TOOL_CALLS")
-            continue
+            line = "BRAIN_HOT_ARCS_TOP_N=5"
+            migrated.append(name)
         output.append(line)
     if migrated:
         env_path.write_text("\n".join(output) + "\n", encoding="utf-8")

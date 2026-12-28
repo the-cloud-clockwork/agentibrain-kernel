@@ -24,6 +24,11 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Changed
 
+- **The `brain` connector reads the brain at a start only.** It read the feed again on every
+  twentieth tool call. Now a session and a sub agent read it when they start, a start after a
+  compaction tells everything again, and `connector_refresh` reads when an agent asks. An alert that
+  opens in a long run is told at the next prompt or start. `BRAIN_REFRESH_TOOL_CALLS` is gone:
+  `install` takes it and the older `BRAIN_REFRESH_INTERVAL` out of the brain's `.env`.
 - **The MCP server is one native FastMCP 4 process.** The Node package `mcp-proxy` and the stdio
   server behind it are gone from the image. The ten tools, `/mcp`, `/ping`, the port, the
   environment variables, `X-API-Key` and both values of `MCP_AUTH_MODE` stay. Three things end:
