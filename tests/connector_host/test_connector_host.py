@@ -100,10 +100,10 @@ def test_the_host_tells_a_session_its_context_through_every_event(
     assert ("alert", "[Deploy window]") in [(kind, text.partition("\n")[0]) for kind, text in first]
     assert said(contract.REFRESH) == []
     api.answers["/signal"] = fixture("signal.json")
-    assert said(contract.PROMPT) == [("alert", "[Disk full]\n\npublisher-0 has no room left.")]
+    assert said(contract.PROMPT) == []
     host.compact(caller)
     assert host.due(caller) == []
-    assert len(said(contract.START)) == len(first) + 1
+    assert said(contract.START) == first
     status = host.status(caller, "brain")
     assert status["loaded"] and status["status"]["faults"] == [
         "BRAIN_URL is set and no BRAIN_HTTP_TOKEN: every request answers 401"
