@@ -69,8 +69,10 @@ runs:
         "$RUNNER_TEMP/mcp/bin/python" -m pip install --quiet 'pytest>=8.0' 'pytest-asyncio>=0.23' 'pyyaml>=6.0' 'mypy>=1.8' \
           -r services/mcp/requirements.txt
         "$RUNNER_TEMP/mcp/bin/python" -m pip install --quiet --no-deps .
-        "$RUNNER_TEMP/mcp/bin/python" -m pytest -q services/mcp/tests
-        "$RUNNER_TEMP/mcp/bin/python" -m mypy --ignore-missing-imports services/mcp/app
+        proof_status=0
+        "$RUNNER_TEMP/mcp/bin/python" -m pytest -q services/mcp/tests || proof_status=$?
+        "$RUNNER_TEMP/mcp/bin/python" -m mypy --ignore-missing-imports services/mcp/app || proof_status=$?
+        exit "$proof_status"
 
     - name: Pytest (brain-api service)
       shell: bash -e {0}

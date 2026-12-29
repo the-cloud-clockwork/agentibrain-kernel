@@ -22,8 +22,8 @@ async def test_the_importable_server_has_the_package_version_and_module_level_to
     from tools import arcs, ingest, kb, tick, vault
 
     async with Client(server.mcp) as client:
-        initialized = await client.initialize()
-        assert initialized.server_info.version == version("agentibrain")
+        assert client.server_info is not None
+        assert client.server_info.version == version("agentibrain")
         assert {tool.name for tool in await client.list_tools()} == set(RECORDED)
     functions = {
         name: getattr(module, name)
