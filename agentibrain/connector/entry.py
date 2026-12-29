@@ -22,6 +22,12 @@ class AgentiHooks:
     def block(self, text: str, title: str, severity: str) -> Block:
         return Block(text, title=title, severity=severity)
 
+    def cadence(self, every: int | None, chars: int) -> Any:
+        """The start after a compaction tells everything again, so no tool call after it has to."""
+        from hooks.connectors.contract import Cadence
+
+        return Cadence(every=every, on_compact=False, max_chars=chars)
+
     def environment(self) -> Mapping[str, str]:
         """The environment after agentihooks read its settings files again, if one changed."""
         reload_brain_env()
