@@ -5,12 +5,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl tini && \
 
 WORKDIR /app
 
-COPY requirements.txt /app/requirements.txt
+COPY services/mcp/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app/ /app/server/
+COPY pyproject.toml README.md /package/
+COPY agentibrain/ /package/agentibrain/
+RUN pip install --no-cache-dir --no-deps /package
+
+COPY services/mcp/app/ /app/services/mcp/app/
+COPY services/mcp/__main__.py /app/services/mcp/__main__.py
 
 EXPOSE 8080
 # /ping answers "pong" with no key.
 HEALTHCHECK --interval=30s --timeout=5s CMD curl -sf http://127.0.0.1:8080/ping || exit 1
-ENTRYPOINT ["/usr/bin/tini", "--", "python3", "/app/server/server.py"]
+ENTRYPOINT ["/usr/bin/tini", "--", "python", "-m", "services.mcp", "--transport", "http", "--port", "8080"]

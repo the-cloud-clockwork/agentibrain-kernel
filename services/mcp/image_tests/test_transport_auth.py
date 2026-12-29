@@ -192,11 +192,11 @@ def test_correct_key_lists_brain_tools_and_calls_feed(required, key):
     assert _FeedStub.hits[hits:] == ["/feed"]
 
 
-def test_key_stays_off_process_command_lines(required, key):
+def test_key_stays_off_process_command_lines(required: tuple[str, str], key: str) -> None:
     name, _ = required
     argv = _docker("exec", name, "sh", "-c", "cat /proc/[0-9]*/cmdline | tr '\\0' ' '")
     assert argv.returncode == 0, argv.stderr
-    assert "server.py" in argv.stdout
+    assert "python -m services.mcp --transport http --port 8080" in argv.stdout
     assert key not in argv.stdout
 
 

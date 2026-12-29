@@ -36,7 +36,8 @@ runs:
     - name: Build
       uses: docker/build-push-action@v5
       with:
-        context: services/${{ fromJSON(inputs.context).matrix.service }}
+        context: ${{ fromJSON(inputs.context).matrix.service == 'mcp' && '.' || format('services/{0}', fromJSON(inputs.context).matrix.service) }}
+        file: services/${{ fromJSON(inputs.context).matrix.service }}/Dockerfile
         load: true
         tags: |
           ghcr.io/the-cloud-clockwork/agentibrain-${{ fromJSON(inputs.context).matrix.service }}:${{ steps.tag.outputs.tag }}

@@ -399,8 +399,8 @@ services:
 
   mcp:
     build:
-      context: ./services/mcp
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/mcp/Dockerfile
     image: ghcr.io/the-cloud-clockwork/agentibrain-mcp:local
     container_name: agentibrain_mcp
     restart: unless-stopped

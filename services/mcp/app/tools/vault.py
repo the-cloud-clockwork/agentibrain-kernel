@@ -105,4 +105,5 @@ async def vault_list(prefix: str = "", limit: int = 200) -> str:
 def register(mcp: FastMCP) -> None:
     """Register direct vault-access tools on a FastMCP server."""
     for tool in (brain_feed, vault_read, vault_list):
-        mcp.tool(annotations=READS)(tool)
+        meta = {"anthropic/alwaysLoad": True} if tool is brain_feed else None
+        mcp.tool(annotations=READS, tags={"brain"}, meta=meta)(tool)
