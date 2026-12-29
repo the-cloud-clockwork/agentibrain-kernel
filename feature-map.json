@@ -34,7 +34,7 @@
         "tests/unit/test_connector.py::test_a_refused_project_shows_nothing_remembered",
         "tests/unit/test_connector.py::test_two_projects_and_two_brains_share_no_kept_answer",
         "tests/unit/test_connector.py::test_a_session_stays_in_the_project_it_started_in",
-        "tests/unit/test_connector.py::test_the_settings_never_come_from_the_kernel_file",
+        "tests/unit/test_connector.py::test_a_session_whose_brain_agentihooks_decided_reads_no_file",
         "tests/unit/test_connector.py::test_only_the_word_off_lifts_the_project_scope"
       ]
     },
@@ -115,7 +115,19 @@
       "seam": "the entry point to the agentihooks host",
       "tests": [
         "tests/connector_host/test_connector_host.py::test_the_installed_package_is_discovered_and_serves_the_home",
-        "tests/connector_host/test_connector_host.py::test_the_host_tells_a_session_its_context_through_every_event"
+        "tests/connector_host/test_connector_host.py::test_the_host_tells_a_session_its_context_through_every_event",
+        "tests/unit/test_connector.py::test_the_extra_asks_for_the_agentihooks_the_connector_is_proven_under"
+      ]
+    },
+    {
+      "id": "connector-settings",
+      "origin": "operator",
+      "behaviour": "The kernel owns the list of settings a session may take from the brain's own file; the connector reads them below the environment and nothing else of that file.",
+      "seam": "the brain's settings file to the connector's settings",
+      "tests": [
+        "tests/unit/test_connector.py::test_the_brains_own_file_sets_the_connector_below_the_environment",
+        "tests/unit/test_hooks_env.py::test_the_file_gives_the_client_settings_and_nothing_of_the_stack",
+        "tests/unit/test_hooks_env.py::test_every_setting_install_writes_for_a_session_is_read_from_the_file"
       ]
     },
     {

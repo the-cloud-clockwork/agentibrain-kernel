@@ -73,6 +73,26 @@ def test_fallback_reads_only_the_brain_owned_file(no_agentihooks, monkeypatch, t
     assert resolved["token_present"] is True
 
 
+@pytest.mark.feature("connector-settings")
+def test_the_file_gives_the_client_settings_and_nothing_of_the_stack(tmp_path):
+    (tmp_path / ".env").write_text(
+        "BRAIN_URL=http://brain:8103\nBRAIN_CHANNEL=\nBRAIN_CHANNEL=later\n"
+        "BRAIN_HOT_ARCS_TOP_N=8\nPOSTGRES_USER=stack\nMINIO_ROOT_USER=stack\nLLM_API_BASE=stack\n"
+    )
+
+    assert hooks_env._parse_brain_env({"AGENTIBRAIN_HOME": str(tmp_path)}) == {
+        "BRAIN_URL": "http://brain:8103",
+        "BRAIN_CHANNEL": "later",
+        "BRAIN_HOT_ARCS_TOP_N": "8",
+    }
+
+
+@pytest.mark.feature("connector-settings")
+def test_every_setting_install_writes_for_a_session_is_read_from_the_file():
+    assert set(hooks_env.client_defaults(None)) <= set(hooks_env.CLIENT_KEYS)
+    assert not hooks_env.RETIRED & set(hooks_env.CLIENT_KEYS)
+
+
 # ── the probe that check runs ─────────────────────────────────────────
 
 
