@@ -47,10 +47,11 @@ def test_the_sidecar_describes_the_contract_and_every_section() -> None:
 
 
 @pytest.mark.feature("overlay-contract")
-def test_the_overlay_turns_nothing_on_for_the_chain_that_wears_it() -> None:
-    """Either key would change every home that wears the overlay, its other profiles included."""
+def test_the_overlay_names_the_brain_connector_and_turns_nothing_else_on() -> None:
+    """Verdict 31 of 29 December 2026: his plan names the connector here; disclosure would change the whole home."""
     manifest = yaml.safe_load((BRAIN / "profile.yml").read_text(encoding="utf-8"))
-    assert not {"disclosure", "connectors"} & set(manifest)
+    assert manifest.get("connectors") == {"brain": {}}
+    assert "disclosure" not in manifest
 
 
 @pytest.mark.feature("overlay-contract")
