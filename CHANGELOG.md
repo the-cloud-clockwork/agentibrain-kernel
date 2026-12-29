@@ -16,8 +16,12 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   without naming it, are skipped. Without `project` the search is unchanged.
 - **The kernel ships its own agentihooks connector, `brain`.** A role that names it gets the feed,
   project memory and swarm task recall from this package instead of the adapter inside
-  agentihooks. Nothing turns on by itself; see `docs/CONNECTOR.md`. The `hooks` extra installs
-  agentihooks on Python 3.12 and newer.
+  agentihooks. Nothing turns on by itself; see `docs/CONNECTOR.md`. The `agentihooks` extra
+  installs agentihooks 2.17.1586 or newer on Python 3.12 and newer.
+- **The kernel owns the list of brain client settings.** The connector takes them from
+  `~/.agentibrain/.env` itself, below the environment, so `BRAIN_HOT_ARCS_TOP_N` in that file
+  counts again. Nothing else of the file is read, and a session agentihooks refuses the brain
+  reads none of it.
 - **The MCP server serves content and a prompt.** `brain://feed`, `brain://arc/{cluster_id}` and
   `brain://vault/{path}` are resources, and `recall` is a prompt that starts a recall. A path that
   leaves the vault is refused before brain-api is asked.

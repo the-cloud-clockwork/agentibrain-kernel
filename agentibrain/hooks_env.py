@@ -1,13 +1,14 @@
 """Brain-owned client settings consumed by agentihooks.
 
-Every brain value lives in the kernel's own environment file. Agentihooks
-allowlists those values into its process but does not define or persist them.
-The surrounding process environment remains the deployment-level override.
+Every brain value lives in the kernel's own environment file, and CLIENT_KEYS
+names those a session may take from it. The surrounding process environment
+remains the deployment-level override.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
 MANAGED_ENV_NAME = "agentibrain.env"
@@ -18,6 +19,23 @@ RETIRED = frozenset(
         "AMYGDALA_SIGNAL_PATH",
         "BRAIN_REFRESH_INTERVAL",
         "BRAIN_REFRESH_TOOL_CALLS",
+    }
+)
+CLIENT_KEYS = frozenset(
+    {
+        "BRAIN_URL",
+        "BRAIN_HTTP_TOKEN",
+        "KB_ROUTER_TOKEN",
+        "BRAIN_ENABLED",
+        "BRAIN_CHANNEL",
+        "BRAIN_HOT_ARCS_TOP_N",
+        "BRAIN_HTTP_TIMEOUT",
+        "BRAIN_PAYLOAD_MAX_BYTES",
+        "BRAIN_SOURCE_PATH",
+        "BRAIN_SOURCE_TYPE",
+        "BRAIN_WRITER_ENABLED",
+        "BRAIN_WRITER_MAX_MARKERS",
+        "BRAIN_WRITER_OUTBOX",
     }
 )
 
@@ -108,31 +126,29 @@ def sweep_managed_file() -> Path | None:
     return path
 
 
-def _parse_brain_env() -> dict[str, str]:
-    """Brain-owned settings, for when agentihooks is not importable."""
-    home = Path(os.environ.get("AGENTIBRAIN_HOME", str(Path.home() / ".agentibrain")))
+def _parse_brain_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The client settings of the brain's own file, and none of the stack's credentials beside them."""
+    environ = os.environ if environ is None else environ
+    home = Path(environ.get("AGENTIBRAIN_HOME") or Path.home() / ".agentibrain")
+    try:
+        lines = (home / ".env").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
     resolved: dict[str, str] = {}
-    files = [home / ".env"]
-    for env_file in files:
-        if not env_file.is_file():
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
             continue
-        seen: set[str] = set()
-        for raw in env_file.read_text(encoding="utf-8").splitlines():
-            line = raw.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            if line.startswith("export "):
-                line = line[7:].lstrip()
-            key, _, value = line.partition("=")
-            key, value = key.strip(), value.strip()
-            if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
-                value = value[1:-1]
-            elif "#" in value:
-                value = value[: value.index("#")].rstrip()
-            if not key or key in seen:
-                continue
-            seen.add(key)
-            resolved[key] = value
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
+            value = value[1:-1]
+        elif "#" in value:
+            value = value[: value.index("#")].rstrip()
+        if key in CLIENT_KEYS and value:
+            resolved.setdefault(key, value)
     return resolved
 
 

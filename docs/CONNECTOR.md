@@ -13,7 +13,7 @@ The kernel ships a [context connector](https://github.com/The-Cloud-Clockwork/ag
 You need Python 3.12 or newer and an agentihooks that has context connectors, in the same environment as the kernel:
 
 ```bash
-pip install 'agentibrain[hooks]'
+pip install 'agentibrain[agentihooks]'
 ```
 
 Then name the connector in the `profile.yml` of a role that wears the brain overlay, and render the profile again:
@@ -51,7 +51,7 @@ The contract has three severities, so `nuclear` arrives as `critical`, `warning`
 
 ## Settings
 
-The connector reads the environment only. agentihooks puts the values of `~/.agentibrain/.env` there, and takes the address out for a session it refuses the brain.
+The connector reads the environment, and below it the brain's own file, `~/.agentibrain/.env`. From that file it takes the client settings alone, the names in `CLIENT_KEYS` of `agentibrain.hooks_env`; `BRAIN_PROJECT_SCOPE`, `BRAIN_PROJECT_MEMORY_STALE_SECONDS`, `BRAIN_MCP_URL` and `MCP_PROXY_API_KEY` come from the environment only. The file stays closed for a session whose brain agentihooks decided, by a swarm binding or a route, because agentihooks takes the address out of the environment of a session it refuses.
 
 | Variable | Default | Meaning |
 |---|---|---|

@@ -1,7 +1,7 @@
-"""The connector's settings, read from the environment alone.
+"""The connector's settings: the environment, and below it the client settings of ``~/.agentibrain/.env``.
 
-agentihooks has already put the values of ``~/.agentibrain/.env`` there and taken the brain's address out again for a
-session it refuses the brain. Reading the file here would give such a session the address back.
+agentihooks takes the brain's address out of the environment of a session it refuses the brain. Reading the file would
+give such a session the address back, so the file stays closed where agentihooks decided the session's brain.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from pathlib import Path
 from agentibrain import hooks_env
 
 LONGEST_REQUEST_S = 4.0
+DECIDED = ("AGENTIHOOKS_SWARM_BRAIN", "AGENTIHOOKS_BRAIN_RECEIPT")
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,8 @@ def _holds_feed(folder: Path | None) -> bool:
 
 
 def read(env: Mapping[str, str]) -> Settings:
+    if not any(env.get(name) for name in DECIDED):
+        env = {**hooks_env._parse_brain_env(env), **env}
     defaults = hooks_env.client_defaults(None)
 
     def value(name: str) -> str:
