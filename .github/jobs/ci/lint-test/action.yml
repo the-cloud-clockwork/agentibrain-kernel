@@ -121,7 +121,7 @@ runs:
       if: fromJSON(inputs.context).matrix.python-version == '3.12'
       shell: bash -e {0}
       env:
-        AGENTIHOOKS_LINT_REF: 165dc929dd0986ea5d93d9c2cd7d8f47304fdcee
+        AGENTIHOOKS_LINT_REF: 573c81a22b1ac07ee090ca6879f19d0fe6d323cb
       run: |
         python -m venv "$RUNNER_TEMP/mcp-lint"
         "$RUNNER_TEMP/mcp-lint/bin/python" -m pip install --quiet '.[dev]' -r services/mcp/requirements.txt \
