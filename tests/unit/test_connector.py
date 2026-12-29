@@ -50,6 +50,9 @@ class Host:
     def block(self, text: str, title: str, severity: str) -> Block:
         return Block(text, title, severity)
 
+    def cadence(self, every: int | None, chars: int) -> tuple[int | None, int]:
+        return every, chars
+
     def environment(self) -> dict[str, str]:
         return self.env
 
@@ -337,9 +340,21 @@ def test_a_refresh_tells_only_what_changed(api: Api, hosted: Callable[..., Host]
 
 
 @pytest.mark.feature("connector-start-only")
-def test_no_count_of_tool_calls_asks_for_a_refresh(hosted: Callable[..., Host]) -> None:
-    """The file of an older install still names a pace, and agentihooks takes 0 as never."""
-    assert Brain(hosted(BRAIN_REFRESH_TOOL_CALLS="20")).every == 0
+def test_no_count_of_tool_calls_asks_for_a_refresh(
+    hosted: Callable[..., Host], tmp_path: Path
+) -> None:
+    """The file of an older install still names a pace, and a session takes none from it."""
+    (tmp_path / ".env").write_text("BRAIN_REFRESH_TOOL_CALLS=20\n")
+    brain = Brain(hosted(AGENTIBRAIN_HOME=str(tmp_path)))
+    assert (brain.every, brain.cadence()) == (0, (None, 1536))
+
+
+@pytest.mark.feature("connector-cadence")
+def test_the_pace_and_the_cap_come_from_their_settings(hosted: Callable[..., Host]) -> None:
+    chosen = hosted(BRAIN_REFRESH_TOOL_CALLS="7", BRAIN_PAYLOAD_MAX_BYTES="900")
+    assert Brain(chosen).cadence() == (7, 900)
+    every, unlimited = Brain(hosted(BRAIN_PAYLOAD_MAX_BYTES="0")).cadence()
+    assert every is None and unlimited > 1_000_000
 
 
 @pytest.mark.feature("connector-told-once")

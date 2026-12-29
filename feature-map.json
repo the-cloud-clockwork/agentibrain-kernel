@@ -120,6 +120,15 @@
       ]
     },
     {
+      "id": "connector-cadence",
+      "origin": "operator",
+      "behaviour": "The connector tells its pace and its cap from their two settings; no pace is set by default.",
+      "seam": "the connector's settings to the agentihooks host",
+      "tests": [
+        "tests/unit/test_connector.py::test_the_pace_and_the_cap_come_from_their_settings"
+      ]
+    },
+    {
       "id": "connector-settings",
       "origin": "operator",
       "behaviour": "The kernel owns the list of settings a session may take from the brain's own file; the connector reads them below the environment and nothing else of that file.",
@@ -141,7 +150,7 @@
         "tests/unit/test_brain_overlay.py::test_the_contract_names_every_section_and_each_can_be_read",
         "tests/unit/test_brain_overlay.py::test_the_contract_names_the_front_door_skill",
         "tests/unit/test_brain_overlay.py::test_the_sidecar_describes_the_contract_and_every_section",
-        "tests/unit/test_brain_overlay.py::test_the_overlay_turns_nothing_on_for_the_chain_that_wears_it",
+        "tests/unit/test_brain_overlay.py::test_the_overlay_names_the_brain_connector_and_turns_nothing_else_on",
         "tests/unit/test_brain_overlay.py::test_the_sections_state_the_client_defaults"
       ]
     },

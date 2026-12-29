@@ -113,7 +113,6 @@ def test_a_session_and_its_sub_agent_read_the_brain_at_their_start_alone(
     from hooks.connectors import lifecycle
     from hooks.context import doctrine_triggers
 
-    monkeypatch.setenv("BRAIN_REFRESH_TOOL_CALLS", "20")
     home = _caller(tmp_path, "three", repository).home
     monkeypatch.setattr(doctrine_triggers, "session_home", lambda: home)
     cwd = str(repository)
