@@ -25,6 +25,7 @@ class Settings:
     folder: Path | None
     arcs: int
     entry_size: int
+    pace: int | None
     scoped: bool
     stale_after: float
     mcp_url: str
@@ -62,6 +63,7 @@ def read(env: Mapping[str, str]) -> Settings:
         folder=folder,
         arcs=int(value("BRAIN_HOT_ARCS_TOP_N")),
         entry_size=int(value("BRAIN_PAYLOAD_MAX_BYTES")),
+        pace=int(env.get("BRAIN_REFRESH_TOOL_CALLS") or 0) or None,
         scoped=env.get("BRAIN_PROJECT_SCOPE", "").strip().lower() != "off",
         stale_after=float(env.get("BRAIN_PROJECT_MEMORY_STALE_SECONDS") or 86_400),
         mcp_url=env.get("BRAIN_MCP_URL", "").strip(),

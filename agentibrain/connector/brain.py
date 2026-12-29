@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import sys
 import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -43,6 +44,8 @@ class Host(Protocol):
     """What the connector needs of the program that runs the session."""
 
     def block(self, text: str, title: str, severity: str) -> Any: ...
+
+    def cadence(self, every: int | None, chars: int) -> Any: ...
 
     def environment(self) -> Mapping[str, str]: ...
 
@@ -101,6 +104,10 @@ class Brain:
 
     def _settings(self) -> Settings:
         return configured.read(self._host.environment())
+
+    def cadence(self) -> Any:
+        settings = self._settings()
+        return self._host.cadence(settings.pace, settings.entry_size or sys.maxsize)
 
     def start(self, event: Event) -> list[Any]:
         event.state.clear()
