@@ -208,7 +208,8 @@
         "tests/connector_host/test_brain_mcp_server.py::test_instructions_past_their_limit_are_caught",
         "tests/connector_host/test_brain_mcp_server.py::test_a_blocking_tool_and_a_reader_without_its_hint_are_caught",
         "tests/connector_host/test_brain_mcp_server.py::test_a_server_that_shows_errors_and_replaces_tools_is_caught",
-        "tests/connector_host/test_mcp_lint_cli.py::test_the_installed_fastmcp_lint_command_accepts_the_brain_server"
+        "tests/connector_host/test_mcp_lint_cli.py::test_the_installed_fastmcp_lint_command_accepts_the_brain_server",
+        "tests/connector_host/test_mcp_lint_cli.py::test_the_installed_fastmcp_lint_command_rejects_a_service_private_manager"
       ]
     },
     {
