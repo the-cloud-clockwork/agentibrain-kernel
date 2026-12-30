@@ -1,6 +1,15 @@
 {
   "features": [
     {
+      "id": "mcp-daemon-only",
+      "origin": "operator",
+      "behaviour": "The brain overlay registers no direct MCP server; search and arc reads succeed through the agentihooks daemon brain namespace.",
+      "seam": "brain overlay to shared MCP connector proxy",
+      "tests": [
+        "tests/connector_host/test_brain_mcp_server.py::test_the_overlay_uses_only_the_daemon_for_search_and_arc_reads"
+      ]
+    },
+    {
       "id": "connector-block-parity",
       "origin": "operator",
       "behaviour": "The connector's feed and project blocks preserve the recorded adapter output byte for byte, and every severity has its place in the contract.",
