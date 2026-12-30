@@ -22,6 +22,7 @@
       "behaviour": "The brain overlay registers no direct MCP server; search and arc reads succeed through the agentihooks daemon brain namespace.",
       "seam": "brain overlay to shared MCP connector proxy",
       "tests": [
+        "tests/unit/test_cli_install.py::test_brain_profile_uses_the_daemon_connector",
         "tests/connector_host/test_brain_mcp_server.py::test_the_overlay_uses_only_the_daemon_for_search_and_arc_reads"
       ]
     },
