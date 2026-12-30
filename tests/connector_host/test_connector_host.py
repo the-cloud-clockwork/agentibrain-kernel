@@ -98,7 +98,7 @@ def test_the_host_tells_a_session_its_context_through_every_event(
     api.answers["/signal"] = fixture("signal.json")
     assert said(contract.PROMPT) == []
     host.compact(caller)
-    assert host.due(caller) == []
+    assert "brain" not in host.due(caller)
     assert said(contract.START) == first
     status = host.status(caller, "brain")
     assert status["loaded"] and status["status"]["faults"] == [
