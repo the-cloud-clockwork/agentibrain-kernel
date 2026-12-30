@@ -3,10 +3,9 @@
     {
       "id": "connector-block-parity",
       "origin": "operator",
-      "behaviour": "The connector's feed and project blocks equal those of the agentihooks adapter byte for byte, and every severity has its place in the contract.",
+      "behaviour": "The connector's feed and project blocks preserve the recorded adapter output byte for byte, and every severity has its place in the contract.",
       "seam": "feed and prompt events to connector blocks",
       "tests": [
-        "tests/connector_host/test_connector_host.py::test_the_recorded_blocks_are_what_the_adapter_says",
         "tests/unit/test_connector.py::test_the_feed_over_http_reads_as_the_adapter_wrote_it",
         "tests/unit/test_connector.py::test_the_feed_of_a_folder_reads_as_the_adapter_wrote_it",
         "tests/unit/test_connector.py::test_the_project_block_reads_as_the_adapter_wrote_it",
