@@ -46,10 +46,12 @@ def test_brain_profile_carries_the_tool_usage_reminder():
     assert reminder["ends_at"] == "2027-12-18T00:00:00Z"
 
 
-def test_brain_profile_uses_cross_target_streamable_http():
-    payload = json.loads((cli.PROFILES_ROOT / "brain" / ".claude" / ".mcp.json").read_text())
-    server = payload["mcpServers"]["agentibrain"]
-    assert server == {"type": "http", "url": "http://localhost:8104/mcp"}
+def test_brain_profile_uses_the_daemon_connector() -> None:
+    overlay = cli.PROFILES_ROOT / "brain"
+    payload = json.loads((overlay / ".claude" / ".mcp.json").read_text())
+    profile = yaml.safe_load((overlay / "profile.yml").read_text())
+    assert payload["mcpServers"] == {}
+    assert profile["connectors"] == {"brain": {}}
 
 
 def test_manifest_carries_the_whole_profiles_tree():
