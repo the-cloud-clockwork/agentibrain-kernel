@@ -71,7 +71,9 @@ A request holds at most 16 MiB; a larger document goes to `brain_ingest` in part
 
 ## Rollout and rollback
 
-An agent reaches this server through its own registration, the one the brain overlay ships. The shared agentihooks server can offer it too, through the [`brain` connector](CONNECTOR.md), and `BRAIN_MCP_URL` in that server's environment is the switch. Leave it unset while the overlay registers the server, or an agent sees every tool twice: set it only once reads through the shared server work, together with removing the overlay's entry.
+The brain overlay enables the [`brain` connector](CONNECTOR.md) and registers no separate MCP server. Sessions reach the brain through the shared agentihooks daemon. Set `BRAIN_MCP_URL` in the daemon's environment to the deployed service's gateway route and supply `MCP_PROXY_API_KEY` through the deployment's secret reference. The portable overlay supplies neither a deployment address nor a key. Restart existing sessions after rendering the updated overlay so their server list contains the daemon alone.
+
+Verify the chart's StatefulSet rollout, list the deployed server with `fastmcp list`, and confirm `claude mcp list` shows only agentihooks. Through the daemon, call `brain_kb_search` and read the namespaced arc resource `brain://brain/arc/{cluster_id}`; its upstream template is `brain://arc/{cluster_id}`. Keep the rollout incomplete until these checks succeed against the deployed service.
 
 To go back to an earlier transport, `git revert` its merge on `dev`: the image is published again from there.
 

@@ -38,6 +38,7 @@ class Api:
                     found = api.projects.get(query["project"][0], 403)
                 status = found if isinstance(found, int) else 200
                 self.send_response(status)
+                self.send_header("Content-Type", "application/json")
                 self.end_headers()
                 self.wfile.write(json.dumps({} if isinstance(found, int) else found).encode())
 
