@@ -212,7 +212,7 @@ def test_a_plain_home_gets_brain_context_from_the_overlay(
     assert not (carrier.parent / "doctrine" / "index.json").exists()
     caller = host.Caller(carrier.parent, "plain", str(repository), "claude")
     host.begin(caller)
-    first = host.ask(caller, contract.START)
+    first = host.ask(caller, contract.START, ["brain"])
     assert first.faults == {}
     text = "\n".join(block for _, block in first.texts)
     assert "[Project memory: widgets]" in text
@@ -228,4 +228,4 @@ def test_a_plain_home_gets_brain_context_from_the_overlay(
     )
     host.compact(caller)
     assert "brain" not in host.due(caller)
-    assert host.ask(caller, contract.START).texts == first.texts
+    assert host.ask(caller, contract.START, ["brain"]).texts == first.texts
