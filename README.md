@@ -220,8 +220,8 @@ environment, the same as `check`, `tick` and `sync`. The bearer is whatever
 `~/.agentibrain/.env`. To repoint a client later, edit its own file; there is
 nothing to reinstall.
 
-What this gives you (a role can take the first from the kernel's own [session connector](docs/CONNECTOR.md) instead):
-- **SessionStart** — `brain_adapter` calls `/feed` and injects hot arcs, signals, operator intent, and tick diffs as `BROADCAST` blocks into every agent session
+What this gives you with the brain overlay and its [session connector](docs/CONNECTOR.md):
+- **SessionStart and start after compaction** — the connector reads the feed and tells the session its project memory, hot arcs, operator intent and feed entries within its payload cap. Prompts tell nothing; explicit refresh tells what changed.
 - **SessionStop** — `brain_writer_hook` scans transcripts for `@lesson`, `@milestone`, `@signal`, `@decision` markers and POSTs them to `/marker`
 
 ### Test it (raw HTTP)

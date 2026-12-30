@@ -18,7 +18,7 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
   project memory and swarm task recall from this package instead of the adapter inside
   agentihooks. The brain overlay names it, so a home that
   wears the overlay has it; see `docs/CONNECTOR.md`. The `agentihooks` extra
-  installs agentihooks 2.17.1586 or newer on Python 3.12 and newer.
+  installs agentihooks 2.17.1592 or newer on Python 3.12 and newer.
 - **The kernel owns the list of brain client settings.** The connector takes them from
   `~/.agentibrain/.env` itself, below the environment, so `BRAIN_HOT_ARCS_TOP_N` in that file
   counts again. Nothing else of the file is read, and a session agentihooks refuses the brain

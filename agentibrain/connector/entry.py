@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from hooks.config import reload_brain_env
-from hooks.connectors.contract import Block
+from hooks.connectors.contract import Block, Cadence
 from hooks.context.project_identity import resolve_project
 from scripts.gates.brain import task_row
 from scripts.swarm_ledger.repository.folder import ledger_folder
@@ -22,10 +22,7 @@ class AgentiHooks:
     def block(self, text: str, title: str, severity: str) -> Block:
         return Block(text, title=title, severity=severity)
 
-    def cadence(self, every: int | None, chars: int) -> Any:
-        """The start after a compaction tells everything again, so no tool call after it has to."""
-        from hooks.connectors.contract import Cadence
-
+    def cadence(self, every: int | None, chars: int) -> Cadence:
         return Cadence(every=every, on_compact=False, max_chars=chars)
 
     def environment(self) -> Mapping[str, str]:

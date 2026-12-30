@@ -10,10 +10,11 @@ The kernel ships a [context connector](https://github.com/The-Cloud-Clockwork/ag
 
 ## Turning it on
 
-You need Python 3.12 or newer and an agentihooks that has context connectors, in the same environment as the kernel:
+You need Python 3.12 or newer and agentihooks 2.17.1592 or newer in the same environment as the kernel. Until these packages reach the package index, install from git:
 
 ```bash
-pip install 'agentibrain[agentihooks]'
+pip install 'agentihooks @ git+https://github.com/The-Cloud-Clockwork/agentihooks@v2.17.1592' \
+  'agentibrain[agentihooks] @ git+https://github.com/The-Cloud-Clockwork/agentibrain-kernel@dev'
 ```
 
 Then wear the brain overlay and render the profile again. A role that reads its instructions on demand adds:
