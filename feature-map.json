@@ -114,7 +114,8 @@
       "seam": "the entry point to the agentihooks host",
       "tests": [
         "tests/connector_host/test_connector_host.py::test_the_installed_package_is_discovered_and_serves_the_home",
-        "tests/connector_host/test_connector_host.py::test_the_host_tells_a_session_its_context_through_every_event"
+        "tests/connector_host/test_connector_host.py::test_the_host_tells_a_session_its_context_through_every_event",
+        "tests/connector_host/test_connector_host.py::test_a_plain_home_gets_brain_context_from_the_overlay"
       ]
     },
     {
