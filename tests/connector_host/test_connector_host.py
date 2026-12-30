@@ -195,7 +195,7 @@ def test_a_home_with_the_overlay_passes_the_doctrine_check_and_reads_every_secti
 def test_a_plain_home_gets_brain_context_from_the_overlay(
     api: Api, tmp_path: Path, repository: Path
 ) -> None:
-    from hooks.connectors import contract, discovery, host
+    from hooks.connectors import contract, discovery, host, metadata
 
     reader = tmp_path / "bundle" / "profiles" / "reader"
     for folder in (reader, tmp_path / "user", tmp_path / "hooks"):
@@ -207,9 +207,10 @@ def test_a_plain_home_gets_brain_context_from_the_overlay(
     linked = {"linked_profiles": [{"name": "brain", "path": str(OVERLAY)}]}
     (tmp_path / "hooks" / "state.json").write_text(json.dumps(linked))
     _agentihooks(tmp_path, "profile", "render", "reader")
-    (index,) = (tmp_path / "hooks" / "profiles").rglob("claude/doctrine/index.json")
-    assert list(json.loads(index.read_text())["connectors"]) == ["brain"]
-    caller = host.Caller(index.parent.parent, "plain", str(repository), "claude")
+    (carrier,) = (tmp_path / "hooks" / "profiles").rglob(f"claude/{metadata.FILE}")
+    assert "brain" in metadata.read(carrier.parent)
+    assert not (carrier.parent / "doctrine" / "index.json").exists()
+    caller = host.Caller(carrier.parent, "plain", str(repository), "claude")
     host.begin(caller)
     first = host.ask(caller, contract.START)
     assert first.faults == {}
