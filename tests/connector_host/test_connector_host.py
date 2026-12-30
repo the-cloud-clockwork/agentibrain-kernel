@@ -10,7 +10,6 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-import adapter
 import pytest
 from brain_api import Api, fixture
 
@@ -64,11 +63,6 @@ def _caller(tmp_path: Path, session: str, cwd: Path) -> Any:
     return Caller(home, session, str(cwd), "claude")
 
 
-@pytest.mark.feature("connector-block-parity")
-def test_the_recorded_blocks_are_what_the_adapter_says(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert adapter.recorded(monkeypatch.setattr) == fixture("recorded.json")
-
-
 @pytest.mark.feature("connector-hosted")
 def test_the_installed_package_is_discovered_and_serves_the_home(
     api: Api, tmp_path: Path, repository: Path
@@ -91,7 +85,9 @@ def test_the_host_tells_a_session_its_context_through_every_event(
     def said(method: str) -> list[tuple[str, str]]:
         found = host.ask(caller, method, ["brain"])
         assert found.faults == {}
-        return found.texts
+        return [
+            (kind, text.removeprefix("=== CONNECTOR: brain ===\n")) for kind, text in found.texts
+        ]
 
     host.begin(caller)
     first = said(contract.START)

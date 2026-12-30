@@ -73,4 +73,4 @@ Markers are still captured by the writer inside agentihooks at each Stop. The ag
 
 ## Tests
 
-`tests/unit/test_connector.py` runs the connector against a brain-api on loopback, on every supported Python. `tests/connector_host` runs it inside the real agentihooks, at the release tag named in `.github/jobs/ci/lint-test/action.yml`, and compares its blocks with those of the adapter. `feature-map.json` lists each behaviour with its tests.
+`tests/unit/test_connector.py` runs the connector against a brain-api on loopback, on every supported Python, and compares its blocks with recorded adapter output. `tests/connector_host` checks discovery and lifecycle events inside the real agentihooks, at the release tag named in `.github/jobs/ci/lint-test/action.yml`. `feature-map.json` lists each behaviour with its tests.
