@@ -6,30 +6,28 @@ nav_order: 3
 
 # Session connector
 
-The kernel ships a [context connector](https://github.com/The-Cloud-Clockwork/agentihooks/blob/main/docs/reference/connectors.md) for agentihooks, named `brain`. It tells a session what the brain holds for it: the memory of its project, the operator's intent and the signals its feed lists. It replaces the brain adapter inside agentihooks for the homes that name it, and changes nothing for the others.
+The kernel ships a [context connector](https://github.com/The-Cloud-Clockwork/agentihooks/blob/main/docs/reference/connectors.md) for agentihooks, named `brain`. It tells a session what the brain holds for it: the memory of its project, the operator's intent and the signals its feed lists. The brain overlay names it, so every home that wears the overlay has it. It replaces the brain adapter inside agentihooks there, and changes nothing for the others.
 
 ## Turning it on
 
-You need Python 3.12 or newer and an agentihooks that has context connectors, in the same environment as the kernel:
+You need Python 3.12 or newer and agentihooks 2.17.1592 or newer in the same environment as the kernel. Until these packages reach the package index, install from git:
 
 ```bash
-pip install 'agentibrain[hooks]'
+pip install 'agentihooks @ git+https://github.com/The-Cloud-Clockwork/agentihooks@v2.17.1592' \
+  'agentibrain[agentihooks] @ git+https://github.com/The-Cloud-Clockwork/agentibrain-kernel@dev'
 ```
 
-Then name the connector in the `profile.yml` of a role that wears the brain overlay, and render the profile again:
+Then wear the brain overlay and render the profile again. A role that reads its instructions on demand adds:
 
 ```yaml
 extends: [brain]
 disclosure:
   start: [profile/brain]
   skills: [brain-memory]
-connectors:
-  brain:
-    max_bytes: 12288
 ```
 
-- `connectors` needs the `disclosure` key; agentihooks refuses to render it without. `disclosure` turns the whole home to reading on demand, so the overlay sets neither key itself.
-- `max_bytes` is what all blocks of one event may say together. Its default of 4,096 cuts a full feed, since one entry alone may hold 1,536.
+- `disclosure` turns the whole home to reading on demand, so the overlay does not set it.
+- `BRAIN_PAYLOAD_MAX_BYTES` is what all blocks of one event may say together, 1,536 characters by default, and project memory comes first. A profile that gives the connector `max_chars` sets another limit.
 - `connector_status` shows whether it loaded and what it reports. `brain: false` turns it off again, and the adapter takes over.
 
 ## What a session is told
@@ -40,7 +38,7 @@ connectors:
 | Start after a compaction | Everything again |
 | `connector_refresh`, when an agent asks | What changed since the session was last told |
 
-- No count of tool calls reads the brain: a session reads it at its start, and a prompt tells nothing. An open emergency signal, what `GET /signal` serves, is told to no session: an agent reads signals with the brain's tools. A profile that sets `every` for the connector brings a count back.
+- No count of tool calls reads the brain unless `BRAIN_REFRESH_TOOL_CALLS` names one, and nothing sets it: a session reads the brain at its start, and a prompt tells nothing. An open emergency signal, what `GET /signal` serves, is told to no session: an agent reads signals with the brain's tools. A profile that sets `every` for the connector brings a count back.
 - The text goes to the session itself, never to a broadcast channel: a channel reaches the sessions of every project.
 - A session of a project gets that project's arcs and lessons, and the operator's intent only when it names the project. A session outside any project gets the feed of the whole fleet, and so does every session with `BRAIN_PROJECT_SCOPE=off`.
 - Five hot arcs are shown, one for each title. Titles that differ only in case, spaces or punctuation count as the same. Arcs of the session's own repository come before hotter ones.
@@ -51,7 +49,7 @@ The contract has three severities, so `nuclear` arrives as `critical`, `warning`
 
 ## Settings
 
-The connector reads the environment only. agentihooks puts the values of `~/.agentibrain/.env` there, and takes the address out for a session it refuses the brain.
+The connector reads the environment, and below it the brain's own file, `~/.agentibrain/.env`. From that file it takes the client settings alone, the names in `CLIENT_KEYS` of `agentibrain.hooks_env`; `BRAIN_REFRESH_TOOL_CALLS`, `BRAIN_PROJECT_SCOPE`, `BRAIN_PROJECT_MEMORY_STALE_SECONDS`, `BRAIN_MCP_URL` and `MCP_PROXY_API_KEY` come from the environment only. The file stays closed for a session whose brain agentihooks decided, by a swarm binding or a route, because agentihooks takes the address out of the environment of a session it refuses.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -59,7 +57,8 @@ The connector reads the environment only. agentihooks puts the values of `~/.age
 | `BRAIN_URL`, `BRAIN_HTTP_TOKEN` | — | brain-api and its bearer; `KB_ROUTER_TOKEN` stands in for the second |
 | `BRAIN_SOURCE_TYPE`, `BRAIN_SOURCE_PATH` | `file`, `~/.agentihooks/brain-feed` | The feed folder, read when there is no address |
 | `BRAIN_HOT_ARCS_TOP_N` | `5` | Arcs shown; `0` shows all |
-| `BRAIN_PAYLOAD_MAX_BYTES` | `1536` | Longest text of one entry, in characters; `0` for no limit |
+| `BRAIN_PAYLOAD_MAX_BYTES` | `1536` | Longest text of one entry and of all blocks of one event, in characters; `0` for no limit |
+| `BRAIN_REFRESH_TOOL_CALLS` | — | Tool calls between two reads; unset means none. Never taken from the brain's file, where an older install left a count |
 | `BRAIN_HTTP_TIMEOUT` | `3` | Seconds for one request, four at most |
 | `BRAIN_PROJECT_SCOPE` | `strict` | `off` for the fleet's feed; any other word is `strict` |
 | `BRAIN_PROJECT_MEMORY_STALE_SECONDS` | `86400` | How long a kept answer may stand in |

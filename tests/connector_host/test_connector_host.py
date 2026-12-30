@@ -113,7 +113,6 @@ def test_a_session_and_its_sub_agent_read_the_brain_at_their_start_alone(
     from hooks.connectors import lifecycle
     from hooks.context import doctrine_triggers
 
-    monkeypatch.setenv("BRAIN_REFRESH_TOOL_CALLS", "20")
     home = _caller(tmp_path, "three", repository).home
     monkeypatch.setattr(doctrine_triggers, "session_home", lambda: home)
     cwd = str(repository)
@@ -190,3 +189,43 @@ def test_a_home_with_the_overlay_passes_the_doctrine_check_and_reads_every_secti
         assert placed[f"rule/{path.stem}"] == "demand"
         text = _agentihooks(tmp_path, "doctrine", "read", f"rule/{path.stem}", "--home", str(home))
         assert path.read_text(encoding="utf-8").strip() in text
+
+
+@pytest.mark.feature("connector-hosted")
+def test_a_plain_home_gets_brain_context_from_the_overlay(
+    api: Api, tmp_path: Path, repository: Path
+) -> None:
+    from hooks.connectors import contract, discovery, host, metadata
+
+    reader = tmp_path / "bundle" / "profiles" / "reader"
+    for folder in (reader, tmp_path / "user", tmp_path / "hooks"):
+        folder.mkdir(parents=True)
+    (reader / "profile.yml").write_text(
+        "name: reader\ndescription: A plain role.\nextends: [package:engineer, brain]\n"
+    )
+    (reader / "CLAUDE.md").write_text("# Reader\n")
+    linked = {"linked_profiles": [{"name": "brain", "path": str(OVERLAY)}]}
+    (tmp_path / "hooks" / "state.json").write_text(json.dumps(linked))
+    _agentihooks(tmp_path, "profile", "render", "reader")
+    (carrier,) = (tmp_path / "hooks" / "profiles").rglob(f"claude/{metadata.FILE}")
+    assert "brain" in metadata.read(carrier.parent)
+    assert not (carrier.parent / "doctrine" / "index.json").exists()
+    caller = host.Caller(carrier.parent, "plain", str(repository), "claude")
+    host.begin(caller)
+    first = host.ask(caller, contract.START, ["brain"])
+    assert first.faults == {}
+    text = "\n".join(block for _, block in first.texts)
+    assert "[Project memory: widgets]" in text
+    assert "Oil the hinge before the load test." in text
+    assert "Queue drain stalls" not in text
+    chars = sum(len(block) for _, block in first.texts)
+    size = sum(len(block.encode("utf-8")) for _, block in first.texts)
+    cap = discovery.load("brain").cadence().max_chars
+    assert cap == 1536
+    assert 0 < chars <= cap
+    print(
+        f"Plain home start: {len(first.texts)} blocks, {chars} characters, {size} UTF-8 bytes, cap {cap}"
+    )
+    host.compact(caller)
+    assert "brain" not in host.due(caller)
+    assert host.ask(caller, contract.START, ["brain"]).texts == first.texts

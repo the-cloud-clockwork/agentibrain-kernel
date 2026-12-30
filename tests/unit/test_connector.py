@@ -50,6 +50,9 @@ class Host:
     def block(self, text: str, title: str, severity: str) -> Block:
         return Block(text, title, severity)
 
+    def cadence(self, every: int | None, chars: int) -> tuple[int | None, int]:
+        return every, chars
+
     def environment(self) -> dict[str, str]:
         return self.env
 
@@ -61,6 +64,11 @@ class Host:
 
     def task(self, found: Project | None) -> Task | None:
         return self.bound
+
+
+@pytest.fixture(autouse=True)
+def _own_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "user"))
 
 
 @pytest.fixture
@@ -237,14 +245,48 @@ def test_a_session_stays_in_the_project_it_started_in(
 
 
 @pytest.mark.feature("connector-project-scope")
-def test_the_settings_never_come_from_the_kernel_file(tmp_path: Path, monkeypatch) -> None:
+@pytest.mark.parametrize("decided", ["AGENTIHOOKS_SWARM_BRAIN", "AGENTIHOOKS_BRAIN_RECEIPT"])
+def test_a_session_whose_brain_agentihooks_decided_reads_no_file(
+    api: Api, tmp_path: Path, decided: str
+) -> None:
     """agentihooks takes the address out of the environment of a session it refuses the brain."""
-    (tmp_path / ".env").write_text("BRAIN_URL=http://personal.example\nBRAIN_ENABLED=true\n")
-    monkeypatch.setenv("AGENTIBRAIN_HOME", str(tmp_path))
-    settings = _settings(AGENTIHOOKS_HOME=str(tmp_path), BRAIN_SOURCE_TYPE="none")
+    (tmp_path / ".env").write_text(f"BRAIN_URL={api.url}\nBRAIN_ENABLED=true\n")
+    env = {
+        "AGENTIHOOKS_HOME": str(tmp_path),
+        "AGENTIBRAIN_HOME": str(tmp_path),
+        "BRAIN_SOURCE_TYPE": "none",
+        decided: '{"status": "refused"}',
+    }
+    settings = _settings(**env)
     assert (settings.url, settings.folder, settings.enabled) == ("", None, False)
-    refused = Host({"AGENTIHOOKS_HOME": str(tmp_path), "BRAIN_SOURCE_TYPE": "none"})
-    assert Brain(refused).start(Event()) == []
+    refused = Brain(Host(env))
+    assert refused.start(Event()) == []
+    assert refused.status(Event())["address"] == ""
+    assert api.asked == []
+
+
+@pytest.mark.feature("connector-settings")
+def test_the_brains_own_file_sets_the_connector_below_the_environment(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text(
+        "BRAIN_URL=http://file.example\nBRAIN_HOT_ARCS_TOP_N=8\nBRAIN_MCP_URL=http://mcp.example\n"
+    )
+    home = {"AGENTIBRAIN_HOME": str(tmp_path)}
+    alone = _settings(**home)
+    assert (alone.url, alone.arcs, alone.enabled) == ("http://file.example", 8, True)
+    assert alone.mcp_url == ""
+    beaten = _settings(**home, BRAIN_URL="http://process.example", BRAIN_HOT_ARCS_TOP_N="3")
+    assert (beaten.url, beaten.arcs) == ("http://process.example", 3)
+    assert _settings(**home, BRAIN_URL="").url == ""
+
+
+@pytest.mark.feature("connector-hosted")
+def test_the_extra_asks_for_the_agentihooks_the_connector_is_proven_under() -> None:
+    root = Path(__file__).resolve().parents[2]
+    project = (root / "pyproject.toml").read_text(encoding="utf-8")
+    job = (root / ".github/jobs/ci/lint-test/action.yml").read_text(encoding="utf-8")
+    asked = re.findall(r'^agentihooks = \["agentihooks>=([\d.]+);', project, re.MULTILINE)
+    proven = re.findall(r"^ +AGENTIHOOKS_TAG: v([\d.]+)$", job, re.MULTILINE)
+    assert len(proven) == 1 and asked == proven
 
 
 @pytest.mark.feature("connector-project-scope")
@@ -298,9 +340,21 @@ def test_a_refresh_tells_only_what_changed(api: Api, hosted: Callable[..., Host]
 
 
 @pytest.mark.feature("connector-start-only")
-def test_no_count_of_tool_calls_asks_for_a_refresh(hosted: Callable[..., Host]) -> None:
-    """The file of an older install still names a pace, and agentihooks takes 0 as never."""
-    assert Brain(hosted(BRAIN_REFRESH_TOOL_CALLS="20")).every == 0
+def test_no_count_of_tool_calls_asks_for_a_refresh(
+    hosted: Callable[..., Host], tmp_path: Path
+) -> None:
+    """The file of an older install still names a pace, and a session takes none from it."""
+    (tmp_path / ".env").write_text("BRAIN_REFRESH_TOOL_CALLS=20\n")
+    brain = Brain(hosted(AGENTIBRAIN_HOME=str(tmp_path)))
+    assert (brain.every, brain.cadence()) == (0, (None, 1536))
+
+
+@pytest.mark.feature("connector-cadence")
+def test_the_pace_and_the_cap_come_from_their_settings(hosted: Callable[..., Host]) -> None:
+    chosen = hosted(BRAIN_REFRESH_TOOL_CALLS="7", BRAIN_PAYLOAD_MAX_BYTES="900")
+    assert Brain(chosen).cadence() == (7, 900)
+    every, unlimited = Brain(hosted(BRAIN_PAYLOAD_MAX_BYTES="0")).cadence()
+    assert every is None and unlimited > 1_000_000
 
 
 @pytest.mark.feature("connector-told-once")

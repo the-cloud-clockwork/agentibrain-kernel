@@ -115,7 +115,10 @@ runs:
         python -m venv "$RUNNER_TEMP/hosted"
         "$RUNNER_TEMP/hosted/bin/python" -m pip install --quiet '.[dev]' -r services/mcp/requirements.txt \
           "agentihooks @ git+https://github.com/the-cloud-clockwork/agentihooks@$AGENTIHOOKS_TAG"
-        "$RUNNER_TEMP/hosted/bin/pytest" -q tests/connector_host --ignore=tests/connector_host/test_mcp_lint_cli.py
+        proof_status=0
+        "$RUNNER_TEMP/hosted/bin/python" -m mypy --ignore-missing-imports --follow-imports=silent agentibrain/connector agentibrain/hooks_env.py || proof_status=$?
+        "$RUNNER_TEMP/hosted/bin/pytest" -q -s tests/connector_host --ignore=tests/connector_host/test_mcp_lint_cli.py || proof_status=$?
+        exit "$proof_status"
 
     - name: FastMCP lint from installed agentihooks
       if: fromJSON(inputs.context).matrix.python-version == '3.12'
