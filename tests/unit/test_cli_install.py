@@ -46,6 +46,7 @@ def test_brain_profile_carries_the_tool_usage_reminder():
     assert reminder["ends_at"] == "2027-12-18T00:00:00Z"
 
 
+@pytest.mark.feature("mcp-daemon-only")
 def test_brain_profile_uses_the_daemon_connector() -> None:
     overlay = cli.PROFILES_ROOT / "brain"
     payload = json.loads((overlay / ".claude" / ".mcp.json").read_text())
