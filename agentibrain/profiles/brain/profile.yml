@@ -21,3 +21,5 @@ enabledMcpServers: []
 # The brain-memory skill is listed by itself where this profile is worn as an overlay;
 # only a role that extends it names the skill, under disclosure.skills.
 # That key does not stand here: it would turn every home that wears this overlay to reading on demand.
+connectors:
+  brain: {}
