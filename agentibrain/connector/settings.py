@@ -42,9 +42,23 @@ def _holds_feed(folder: Path | None) -> bool:
     return folder is not None and folder.is_dir() and any(folder.glob("*.md"))
 
 
+def _client_file(env: Mapping[str, str]) -> Path:
+    canonical = Path(env.get("AGENTIBRAIN_HOME") or Path.home() / ".agentibrain") / ".env"
+    if canonical.is_file():
+        return canonical
+    legacy = Path(env.get("AGENTIHOOKS_HOME") or Path.home() / ".agentihooks") / "agentibrain.env"
+    try:
+        with legacy.open(encoding="utf-8", errors="ignore") as stream:
+            if "Managed by `agentibrain install`" in stream.read(256):
+                return legacy
+    except OSError:
+        pass
+    return canonical
+
+
 def read(env: Mapping[str, str]) -> Settings:
     if not any(env.get(name) for name in DECIDED):
-        env = {**hooks_env._parse_brain_env(env), **env}
+        env = {**hooks_env._parse_brain_env(env, path=_client_file(env)), **env}
     defaults = hooks_env.client_defaults(None)
 
     def value(name: str) -> str:

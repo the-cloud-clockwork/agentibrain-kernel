@@ -586,6 +586,29 @@ def test_public_reload_reads_changed_client_settings(hosted: Callable[..., Host]
 
 
 @pytest.mark.feature("connector-public-settings")
+def test_public_settings_preserve_only_the_managed_legacy_fallback(tmp_path: Path) -> None:
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    legacy = hooks / "agentibrain.env"
+    legacy.write_text("BRAIN_CHANNEL=unmanaged\n")
+    own = tmp_path / "brain"
+    env = {"AGENTIHOOKS_HOME": str(hooks), "AGENTIBRAIN_HOME": str(own)}
+    brain = Brain(Host(env))
+    assert brain.settings()["BRAIN_CHANNEL"] == "brain"
+    legacy.write_text(
+        "# Managed by `agentibrain install`\nBRAIN_CHANNEL=legacy\nPOSTGRES_USER=excluded\n"
+    )
+    settings = brain.settings()
+    assert settings["BRAIN_CHANNEL"] == "legacy"
+    assert "POSTGRES_USER" not in settings
+    own.mkdir()
+    (own / ".env").write_text("BRAIN_CHANNEL=canonical\n")
+    assert brain.reload_settings(force=True)["BRAIN_CHANNEL"] == "canonical"
+    env["BRAIN_CHANNEL"] = "process"
+    assert brain.settings()["BRAIN_CHANNEL"] == "process"
+
+
+@pytest.mark.feature("connector-public-settings")
 def test_public_settings_do_not_reopen_a_refused_brain_file(
     hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch
 ) -> None:
