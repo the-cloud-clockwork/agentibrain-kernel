@@ -59,7 +59,8 @@ def test_body_covers_markers_ingest_and_search() -> None:
         "vault_list",
         "vault_read",
     ):
-        assert f"mcp__agentibrain__{tool}" in body
+        assert f"mcp__agentihooks__brain_{tool}" in body
+    assert "mcp__agentibrain__" not in body + (SKILL / "evals" / "evals.json").read_text()
     bare = re.findall(r"`(brain_\w+|kb_\w+|vault_\w+)`", body)
     assert not bare, f"name MCP tools fully qualified: {bare}"
 
