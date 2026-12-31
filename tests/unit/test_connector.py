@@ -553,3 +553,145 @@ def test_a_disabled_brain_tells_nothing_and_says_why(api: Api, hosted: Callable[
     brain = Brain(hosted(BRAIN_ENABLED="false"))
     assert brain.start(Event()) == [] and brain.prompt(Event()) == []
     assert "BRAIN_ENABLED is false" in brain.status(Event())["faults"][0]
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_public_settings_preserve_client_defaults_and_environment(
+    hosted: Callable[..., Host],
+) -> None:
+    brain = Brain(hosted(BRAIN_CHANNEL="project", BRAIN_WRITER_MAX_MARKERS="9"))
+    settings = brain.settings()
+    assert settings["BRAIN_CHANNEL"] == "project"
+    assert settings["BRAIN_WRITER_MAX_MARKERS"] == 9
+    assert settings["BRAIN_HTTP_TIMEOUT"] == 3.0
+    assert settings["BRAIN_ENABLED"] is True
+    assert settings["BRAIN_WRITER_ENABLED"] is True
+    assert "BRAIN_HTTP_TOKEN" not in settings
+    assert "bearer-of-the-test" not in json.dumps(settings)
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_public_reload_reads_changed_client_settings(hosted: Callable[..., Host]) -> None:
+    host = hosted(BRAIN_CHANNEL="before")
+    brain = Brain(host)
+    assert brain.settings()["BRAIN_CHANNEL"] == "before"
+    assert brain.reload_settings()["reloaded"] is False
+    host.env["BRAIN_CHANNEL"] = "after"
+    reloaded = brain.reload_settings(force=True)
+    assert reloaded["reloaded"] is True
+    assert brain.settings()["BRAIN_CHANNEL"] == "after"
+    host.env["BRAIN_HTTP_TOKEN"] = "rotated-bearer-of-the-test"
+    assert brain.reload_settings()["reloaded"] is True
+    assert "rotated-bearer-of-the-test" not in json.dumps(brain.settings())
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_public_settings_preserve_only_the_managed_legacy_fallback(tmp_path: Path) -> None:
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    legacy = hooks / "agentibrain.env"
+    legacy.write_text("BRAIN_CHANNEL=unmanaged\n")
+    own = tmp_path / "brain"
+    env = {"AGENTIHOOKS_HOME": str(hooks), "AGENTIBRAIN_HOME": str(own)}
+    brain = Brain(Host(env))
+    assert brain.settings()["BRAIN_CHANNEL"] == "brain"
+    legacy.write_text(
+        "# Managed by `agentibrain install`\nBRAIN_CHANNEL=legacy\nPOSTGRES_USER=excluded\n"
+    )
+    settings = brain.settings()
+    assert settings["BRAIN_CHANNEL"] == "legacy"
+    assert "POSTGRES_USER" not in settings
+    own.mkdir()
+    (own / ".env").write_text("BRAIN_CHANNEL=canonical\n")
+    assert brain.reload_settings(force=True)["BRAIN_CHANNEL"] == "canonical"
+    env["BRAIN_CHANNEL"] = "process"
+    assert brain.settings()["BRAIN_CHANNEL"] == "process"
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_public_settings_do_not_reopen_a_refused_brain_file(
+    hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from agentibrain import hooks_env
+
+    opened = Mock(side_effect=AssertionError("a refused session must not read the file"))
+    monkeypatch.setattr(hooks_env, "_parse_brain_env", opened)
+    settings = Brain(
+        hosted(
+            AGENTIHOOKS_SWARM_BRAIN='{"status": "refused"}',
+            BRAIN_URL="",
+            BRAIN_HTTP_TOKEN="",
+            BRAIN_SOURCE_TYPE="none",
+        )
+    ).settings()
+    assert settings["BRAIN_ENABLED"] is False
+    opened.assert_not_called()
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_both_connector_names_select_the_same_factory() -> None:
+    from importlib.metadata import entry_points
+
+    points = {point.name: point.value for point in entry_points(group="agentihooks.connectors")}
+    assert points["agentibrain"] == points["brain"] == "agentibrain.connector.entry:brain"
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_writer_request_keeps_authentication_in_connector(
+    hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import MagicMock
+
+    from agentibrain.connector import source
+
+    opened = MagicMock()
+    opened.return_value.__enter__.return_value.read.return_value = b'{"accepted": true}'
+    monkeypatch.setattr(source, "urlopen", opened)
+    brain = Brain(hosted())
+    settings = brain.settings()
+    assert settings["BRAIN_HTTP_TOKEN_ENV"] == "BRAIN_HTTP_TOKEN"
+    assert settings["BRAIN_HTTP_TOKEN_SET"] is True
+    assert "BRAIN_HTTP_TOKEN" not in settings
+    answer = brain.request(
+        "POST", "/marker", body={"kind": "lesson"}, extra_headers={"Idempotency-Key": "one"}
+    )
+    assert answer == {"accepted": True}
+    request = opened.call_args.args[0]
+    assert request.method == "POST"
+    assert request.headers["Authorization"] == "Bearer bearer-of-the-test"
+    assert request.headers["Idempotency-key"] == "one"
+    assert json.loads(request.data) == {"kind": "lesson"}
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_writer_request_preserves_refusal_status_and_network_failure(
+    hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+    from urllib.error import HTTPError, URLError
+
+    from agentibrain.connector import source
+
+    opened = Mock(side_effect=HTTPError("http://test.invalid/marker", 403, "refused", None, None))
+    monkeypatch.setattr(source, "urlopen", opened)
+    own = hosted()
+    logged = Mock()
+    monkeypatch.setattr(own, "log", logged, raising=False)
+    brain = Brain(own)
+    assert brain.request("POST", "/marker", body={}) is None
+    assert brain.request("POST", "/marker", body={}, surface_http_errors=True) == {
+        "__http_status__": 403
+    }
+    opened.side_effect = URLError("unavailable bearer-of-the-test")
+    assert brain.request("POST", "/marker", body={}) is None
+    logged.assert_any_call(
+        "brain_http: url error",
+        {
+            "method": "POST",
+            "url": own.env["BRAIN_URL"] + "/marker",
+            "error": "unavailable [redacted]",
+        },
+    )
+    assert "bearer-of-the-test" not in repr(logged.call_args_list)

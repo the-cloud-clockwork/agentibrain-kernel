@@ -1,6 +1,22 @@
 {
   "features": [
     {
+      "id": "connector-public-settings",
+      "origin": "operator",
+      "behaviour": "The connector owns public client settings and reload, keeps writer authentication within its HTTP transport, preserves refused-session credential ownership, and registers both its public name and existing overlay name.",
+      "seam": "Brain.settings and Brain.reload_settings; connector entry points",
+      "tests": [
+        "tests/unit/test_connector.py::test_public_settings_preserve_client_defaults_and_environment",
+        "tests/unit/test_connector.py::test_public_reload_reads_changed_client_settings",
+        "tests/unit/test_connector.py::test_public_settings_preserve_only_the_managed_legacy_fallback",
+        "tests/unit/test_connector.py::test_public_settings_do_not_reopen_a_refused_brain_file",
+        "tests/unit/test_connector.py::test_both_connector_names_select_the_same_factory",
+        "tests/unit/test_connector.py::test_writer_request_keeps_authentication_in_connector",
+        "tests/unit/test_connector.py::test_writer_request_preserves_refusal_status_and_network_failure",
+        "tests/connector_host/test_connector_host.py::test_settings_refresh_does_not_reenter_the_connector"
+      ]
+    },
+    {
       "id": "connector-block-parity",
       "origin": "operator",
       "behaviour": "The connector's feed and project blocks preserve the recorded adapter output byte for byte, and every severity has its place in the contract.",

@@ -43,6 +43,7 @@ agentihooks = ["agentihooks>=2.17.1592; python_version >= '3.12'"]
 agentibrain = "agentibrain.cli:main"
 
 [project.entry-points."agentihooks.connectors"]
+agentibrain = "agentibrain.connector.entry:brain"
 brain = "agentibrain.connector.entry:brain"
 
 [project.urls]

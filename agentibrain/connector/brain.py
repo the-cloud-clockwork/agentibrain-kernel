@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Any, Protocol, TypeVar
 from urllib.parse import urlsplit
 
-from agentibrain.connector import feed, project, recall
+from agentibrain.connector import feed, project, recall, source
 from agentibrain.connector import settings as configured
 from agentibrain.connector.feed import Entry
 from agentibrain.connector.project import Memory, Project
@@ -101,6 +101,36 @@ class Brain:
 
     def __init__(self, host: Host) -> None:
         self._host = host
+        self._last_settings: Settings | None = None
+
+    def settings(self) -> dict[str, str | bool | int | float]:
+        current = self._settings()
+        self._last_settings = current
+        return {
+            **current.client,
+            "BRAIN_URL": _place(current.url),
+            "BRAIN_MCP_URL": _place(current.mcp_url),
+        }
+
+    def reload_settings(self, force: bool = False) -> dict[str, str | bool | int | float]:
+        previous = self._last_settings
+        current = self.settings()
+        changed = force or (previous is not None and previous != self._last_settings)
+        return {**current, "reloaded": changed}
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        body: Mapping[str, Any] | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        surface_http_errors: bool = False,
+    ) -> dict[str, Any] | None:
+        logger = getattr(self._host, "log", None)
+        call = source.HttpRequest(method, path, params, body, extra_headers, surface_http_errors)
+        return source.request(self._settings(), call, logger if callable(logger) else None)
 
     def _settings(self) -> Settings:
         return configured.read(self._host.environment())

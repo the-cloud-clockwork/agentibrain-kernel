@@ -126,12 +126,14 @@ def sweep_managed_file() -> Path | None:
     return path
 
 
-def _parse_brain_env(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+def _parse_brain_env(
+    environ: Mapping[str, str] | None = None, *, path: Path | None = None
+) -> dict[str, str]:
     """The client settings of the brain's own file, and none of the stack's credentials beside them."""
     environ = os.environ if environ is None else environ
     home = Path(environ.get("AGENTIBRAIN_HOME") or Path.home() / ".agentibrain")
     try:
-        lines = (home / ".env").read_text(encoding="utf-8").splitlines()
+        lines = (path or home / ".env").read_text(encoding="utf-8").splitlines()
     except OSError:
         return {}
     resolved: dict[str, str] = {}
