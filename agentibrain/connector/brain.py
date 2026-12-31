@@ -101,9 +101,11 @@ class Brain:
 
     def __init__(self, host: Host) -> None:
         self._host = host
+        self._last_settings: Settings | None = None
 
     def settings(self) -> dict[str, str | bool | int | float]:
         current = self._settings()
+        self._last_settings = current
         return {
             **current.client,
             "BRAIN_URL": _place(current.url),
@@ -111,7 +113,10 @@ class Brain:
         }
 
     def reload_settings(self, force: bool = False) -> dict[str, str | bool | int | float]:
-        return {**self.settings(), "reloaded": True}
+        previous = self._last_settings
+        current = self.settings()
+        changed = force or (previous is not None and previous != self._last_settings)
+        return {**current, "reloaded": changed}
 
     def request(
         self,

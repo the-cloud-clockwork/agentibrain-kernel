@@ -575,10 +575,14 @@ def test_public_reload_reads_changed_client_settings(hosted: Callable[..., Host]
     host = hosted(BRAIN_CHANNEL="before")
     brain = Brain(host)
     assert brain.settings()["BRAIN_CHANNEL"] == "before"
+    assert brain.reload_settings()["reloaded"] is False
     host.env["BRAIN_CHANNEL"] = "after"
     reloaded = brain.reload_settings(force=True)
     assert reloaded["reloaded"] is True
     assert brain.settings()["BRAIN_CHANNEL"] == "after"
+    host.env["BRAIN_HTTP_TOKEN"] = "rotated-bearer-of-the-test"
+    assert brain.reload_settings()["reloaded"] is True
+    assert "rotated-bearer-of-the-test" not in json.dumps(brain.settings())
 
 
 @pytest.mark.feature("connector-public-settings")
