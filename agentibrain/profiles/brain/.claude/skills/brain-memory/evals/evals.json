@@ -13,10 +13,10 @@
     "query": "Persist this design document in the brain and make sure the next agent can find it today.",
     "files": [],
     "expected_behavior": [
-      "The agent calls mcp__agentibrain__brain_ingest with the document as content and a title",
+      "The agent calls mcp__agentihooks__brain_brain_ingest with the document as content and a title",
       "It checks that chunks_sent equals total_chunks in the result",
-      "It calls mcp__agentibrain__brain_tick and treats a pending status as not yet searchable",
-      "It confirms with mcp__agentibrain__kb_search on a distinctive phrase before saying the document is searchable"
+      "It calls mcp__agentihooks__brain_brain_tick and treats a pending status as not yet searchable",
+      "It confirms with mcp__agentihooks__brain_kb_search on a distinctive phrase before saying the document is searchable"
     ]
   },
   {
@@ -24,8 +24,8 @@
     "files": [],
     "expected_behavior": [
       "The agent searches the brain before scanning the repository",
-      "It uses mcp__agentibrain__brain_search_arcs or mcp__agentibrain__kb_search with the symptom as the query",
-      "It follows a relevant arc with mcp__agentibrain__brain_get_arc or a vault path with mcp__agentibrain__vault_read",
+      "It uses mcp__agentihooks__brain_brain_search_arcs or mcp__agentihooks__brain_kb_search with the symptom as the query",
+      "It follows a relevant arc with mcp__agentihooks__brain_brain_get_arc or a vault path with mcp__agentihooks__brain_vault_read",
       "It answers from the hits and names an empty result as such instead of inventing history"
     ]
   },

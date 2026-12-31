@@ -16,6 +16,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+import yaml
 from brain_api import Api, fixture
 
 APP = Path(__file__).resolve().parents[2] / "services" / "mcp" / "app"
@@ -194,3 +195,35 @@ async def test_the_shared_server_gets_nothing_with_a_wrong_key(
         with pytest.raises(ToolError, match="Unknown tool"):
             await client.call_tool("brain_brain_feed")
     assert api.asked == []
+
+
+@pytest.mark.feature("mcp-daemon-only")
+async def test_the_overlay_uses_only_the_daemon_for_search_and_arc_reads(
+    shared: Callable[..., Any], api: Api
+) -> None:
+    from importlib.resources import files
+
+    from fastmcp import Client
+
+    overlay = files("agentibrain").joinpath("profiles", "brain")
+    profile = yaml.safe_load(overlay.joinpath("profile.yml").read_text())
+    assert "brain" in profile["connectors"]
+    registration = json.loads(overlay.joinpath(".claude", ".mcp.json").read_text())
+    assert registration["mcpServers"] == {}
+    api.answers["/vault/search"] = {
+        "results": [{"path": "arcs/queue.md", "title": "Queue", "score": 1}]
+    }
+    api.answers["/vault/read"] = {"content": "The queue drains in parallel."}
+
+    async with Client(shared(KEY)) as client:
+        result = await client.call_tool(
+            "brain_kb_search", {"query": "queue", "include_artifact": False}
+        )
+        found = json.loads(result.content[0].text)
+        assert found["count"] == 1
+        assert found["results"][0]["ref"] == "arcs/queue.md"
+        (read,) = await client.read_resource("brain://brain/arc/queue")
+        arc = json.loads(read.text)
+        assert arc["cluster_id"] == "queue"
+        assert arc["content"] == "The queue drains in parallel."
+    assert [path for path, *_ in api.asked] == ["/vault/search", "/vault/search", "/vault/read"]

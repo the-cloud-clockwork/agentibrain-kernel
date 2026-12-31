@@ -1,6 +1,6 @@
 ---
 name: brain-memory
-description: Writes brain markers, ingests documents and searches the brain through the agentibrain MCP tools. Use when the operator says "remember this", "write a lesson", "raise a signal", "ingest this", "search the brain" or "have we seen this before".
+description: Writes brain markers, ingests documents and searches the brain through the brain tools of the agentihooks server. Use when the operator says "remember this", "write a lesson", "raise a signal", "ingest this", "search the brain" or "have we seen this before".
 ---
 
 # Brain Memory
@@ -33,17 +33,17 @@ Pick the path by what you hold:
 - When brain-api is unreachable the marker waits in the agentihooks brain outbox and is sent at the next Stop.
 - A marker quoted in your reply as an example is captured like a real one. To show the format in a reply, describe it in words instead of writing the tags.
 
-To check a marker landed, after the turn that wrote it has ended: `mcp__agentibrain__vault_read` its destination, or run **Ingest** steps 3 and 4 to make it searchable now.
+To check a marker landed, after the turn that wrote it has ended: `mcp__agentihooks__brain_vault_read` its destination, or run **Ingest** steps 3 and 4 to make it searchable now.
 
 ## Ingest
 
-1. Call `mcp__agentibrain__brain_ingest` with `content` and a `title`; keep the default `producer` unless the source is a named service. Content lands in the raw inbox and is chunked when large. Done when `chunks_sent` equals `total_chunks`.
+1. Call `mcp__agentihooks__brain_brain_ingest` with `content` and a `title`; keep the default `producer` unless the source is a named service. Content lands in the raw inbox and is chunked when large. Done when `chunks_sent` equals `total_chunks`.
 2. When nothing needs the content today, stop here: the scheduled tick assimilates it. Done when you have said the content is ingested and not yet searchable.
-3. When the content must be searchable now, call `mcp__agentibrain__brain_tick`; pass `no_ai=true` when you only added markers. Done when the status is `completed`; a `pending` status means the tick still runs server side, so call it again before step 4.
-4. Call `mcp__agentibrain__kb_search` with a distinctive phrase from the content. Done when a hit carries it; until then, report the content as ingested but not yet confirmed searchable.
+3. When the content must be searchable now, call `mcp__agentihooks__brain_brain_tick`; pass `no_ai=true` when you only added markers. Done when the status is `completed`; a `pending` status means the tick still runs server side, so call it again before step 4.
+4. Call `mcp__agentihooks__brain_kb_search` with a distinctive phrase from the content. Done when a hit carries it; until then, report the content as ingested but not yet confirmed searchable.
 
 ## Search
 
-1. Query with the symptom, service or decision in plain words: `mcp__agentibrain__kb_search` for the whole knowledge base (`producer="brain-lesson"` or `"brain-arc"` narrows it), `mcp__agentibrain__brain_search_arcs` for past units of work like the current one, `mcp__agentibrain__kb_brief` for a short synthesized brief over the top hits instead of raw results. Done when you hold the ranked hits or an empty result.
-2. Follow the best hit: `mcp__agentibrain__brain_get_arc` with its `cluster_id`, or `mcp__agentibrain__vault_read` with its path (`mcp__agentibrain__vault_list` with a prefix finds one: `left/reference` for lesson logs, `amygdala` for signals, `brain-feed` for the session feed). Done when you have read the full arc or document behind each hit you will cite.
+1. Query with the symptom, service or decision in plain words: `mcp__agentihooks__brain_kb_search` for the whole knowledge base (`producer="brain-lesson"` or `"brain-arc"` narrows it), `mcp__agentihooks__brain_brain_search_arcs` for past units of work like the current one, `mcp__agentihooks__brain_kb_brief` for a short synthesized brief over the top hits instead of raw results. Done when you hold the ranked hits or an empty result.
+2. Follow the best hit: `mcp__agentihooks__brain_brain_get_arc` with its `cluster_id`, or `mcp__agentihooks__brain_vault_read` with its path (`mcp__agentihooks__brain_vault_list` with a prefix finds one: `left/reference` for lesson logs, `amygdala` for signals, `brain-feed` for the session feed). Done when you have read the full arc or document behind each hit you will cite.
 3. Verify any code fact it names against the working tree; the brain holds intent and history, the tree holds current code. Done when the answer cites the hits it rests on, or states that the brain returned nothing relevant.

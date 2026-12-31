@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 import yaml
 
 SKILLS = (
@@ -41,6 +42,7 @@ def test_frontmatter_meets_skill_standard() -> None:
     assert len(body.splitlines()) < 500
 
 
+@pytest.mark.feature("mcp-daemon-only")
 def test_body_covers_markers_ingest_and_search() -> None:
     _, body = _frontmatter((SKILL / "SKILL.md").read_text())
     assert "`@TYPE`" in body and "`@/TYPE`" in body
@@ -59,7 +61,8 @@ def test_body_covers_markers_ingest_and_search() -> None:
         "vault_list",
         "vault_read",
     ):
-        assert f"mcp__agentibrain__{tool}" in body
+        assert f"mcp__agentihooks__brain_{tool}" in body
+    assert "mcp__agentibrain__" not in body + (SKILL / "evals" / "evals.json").read_text()
     bare = re.findall(r"`(brain_\w+|kb_\w+|vault_\w+)`", body)
     assert not bare, f"name MCP tools fully qualified: {bare}"
 
