@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 import yaml
 
 SKILLS = (
@@ -41,6 +42,7 @@ def test_frontmatter_meets_skill_standard() -> None:
     assert len(body.splitlines()) < 500
 
 
+@pytest.mark.feature("mcp-daemon-only")
 def test_body_covers_markers_ingest_and_search() -> None:
     _, body = _frontmatter((SKILL / "SKILL.md").read_text())
     assert "`@TYPE`" in body and "`@/TYPE`" in body

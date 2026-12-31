@@ -19,10 +19,11 @@
     {
       "id": "mcp-daemon-only",
       "origin": "operator",
-      "behaviour": "The brain overlay registers no direct MCP server; search and arc reads succeed through the agentihooks daemon brain namespace.",
+      "behaviour": "The brain overlay registers no direct MCP server; search and arc reads succeed through the agentihooks daemon brain namespace, and the brain-memory skill names the tools as the daemon serves them.",
       "seam": "brain overlay to shared MCP connector proxy",
       "tests": [
         "tests/unit/test_cli_install.py::test_brain_profile_uses_the_daemon_connector",
+        "tests/unit/test_brain_profile_skill.py::test_body_covers_markers_ingest_and_search",
         "tests/connector_host/test_brain_mcp_server.py::test_the_overlay_uses_only_the_daemon_for_search_and_arc_reads"
       ]
     },
