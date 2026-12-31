@@ -129,16 +129,8 @@ class Brain:
         surface_http_errors: bool = False,
     ) -> dict[str, Any] | None:
         logger = getattr(self._host, "log", None)
-        return source.request(
-            self._settings(),
-            method,
-            path,
-            params=params,
-            body=body,
-            extra_headers=extra_headers,
-            surface_http_errors=surface_http_errors,
-            log=logger if callable(logger) else None,
-        )
+        call = source.HttpRequest(method, path, params, body, extra_headers, surface_http_errors)
+        return source.request(self._settings(), call, logger if callable(logger) else None)
 
     def _settings(self) -> Settings:
         return configured.read(self._host.environment())

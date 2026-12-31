@@ -7,6 +7,7 @@ import json
 import os
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -43,43 +44,55 @@ def get(settings: Settings, path: str, params: Mapping[str, Any] | None = None) 
     return found
 
 
-def request(
-    settings: Settings,
-    method: str,
-    path: str,
-    *,
-    params: Mapping[str, Any] | None = None,
-    body: Mapping[str, Any] | None = None,
-    extra_headers: Mapping[str, str] | None = None,
-    surface_http_errors: bool = False,
-    log: Callable[[str, dict[str, Any]], None] | None = None,
-) -> dict[str, Any] | None:
-    if not settings.url or urlsplit(path).scheme or urlsplit(path).netloc:
-        return None
-    query = f"?{urlencode(params)}" if params else ""
+@dataclass(frozen=True)
+class HttpRequest:
+    method: str
+    path: str
+    params: Mapping[str, Any] | None = None
+    body: Mapping[str, Any] | None = None
+    extra_headers: Mapping[str, str] | None = None
+    surface_http_errors: bool = False
+
+
+def _prepared(settings: Settings, call: HttpRequest) -> Request:
+    query = f"?{urlencode(call.params)}" if call.params else ""
     headers = {"Accept": "application/json"}
-    if extra_headers:
+    if call.extra_headers:
         headers.update(
-            {key: value for key, value in extra_headers.items() if key.lower() != "authorization"}
+            {
+                key: value
+                for key, value in call.extra_headers.items()
+                if key.lower() != "authorization"
+            }
         )
     if settings.token:
         headers["Authorization"] = f"Bearer {settings.token}"
     data = None
-    if body is not None:
-        data = json.dumps(body).encode("utf-8")
+    if call.body is not None:
+        data = json.dumps(call.body).encode("utf-8")
         headers.setdefault("Content-Type", "application/json")
-    asked = Request(
-        f"{settings.url}/{path.lstrip('/')}{query}",
+    return Request(
+        f"{settings.url}/{call.path.lstrip('/')}{query}",
         data=data,
-        method=method.upper(),
+        method=call.method.upper(),
         headers=headers,
     )
+
+
+def request(
+    settings: Settings,
+    call: HttpRequest,
+    log: Callable[[str, dict[str, Any]], None] | None = None,
+) -> dict[str, Any] | None:
+    if not settings.url or urlsplit(call.path).scheme or urlsplit(call.path).netloc:
+        return None
+    asked = _prepared(settings, call)
     parts = urlsplit(settings.url)
-    address = f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path.rstrip('/')}/{path.lstrip('/')}"
+    address = f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path.rstrip('/')}/{call.path.lstrip('/')}"
 
     def report(event: str, fields: dict[str, Any]) -> None:
         if log is not None:
-            log(event, {"method": method.upper(), "url": address, **fields})
+            log(event, {"method": call.method.upper(), "url": address, **fields})
 
     try:
         with urlopen(asked, timeout=settings.timeout) as reply:
@@ -88,7 +101,7 @@ def request(
         return found if isinstance(found, dict) else None
     except HTTPError as exc:
         report("brain_http: http error", {"status": exc.code})
-        return {"__http_status__": exc.code} if surface_http_errors else None
+        return {"__http_status__": exc.code} if call.surface_http_errors else None
     except URLError as exc:
         reason = str(exc.reason).replace(settings.url, address)
         for secret in (settings.token, settings.mcp_key):
