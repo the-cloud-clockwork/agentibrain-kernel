@@ -612,7 +612,9 @@ def test_both_connector_names_select_the_same_factory() -> None:
 
 
 @pytest.mark.feature("connector-public-settings")
-def test_writer_request_keeps_authentication_in_connector(hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_writer_request_keeps_authentication_in_connector(
+    hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch
+) -> None:
     from unittest.mock import MagicMock
 
     from agentibrain.connector import source
@@ -625,7 +627,9 @@ def test_writer_request_keeps_authentication_in_connector(hosted: Callable[..., 
     assert settings["BRAIN_HTTP_TOKEN_ENV"] == "BRAIN_HTTP_TOKEN"
     assert settings["BRAIN_HTTP_TOKEN_SET"] is True
     assert "BRAIN_HTTP_TOKEN" not in settings
-    answer = brain.request("POST", "/marker", body={"kind": "lesson"}, extra_headers={"Idempotency-Key": "one"})
+    answer = brain.request(
+        "POST", "/marker", body={"kind": "lesson"}, extra_headers={"Idempotency-Key": "one"}
+    )
     assert answer == {"accepted": True}
     request = opened.call_args.args[0]
     assert request.method == "POST"
@@ -635,9 +639,11 @@ def test_writer_request_keeps_authentication_in_connector(hosted: Callable[..., 
 
 
 @pytest.mark.feature("connector-public-settings")
-def test_writer_request_preserves_refusal_status_and_network_failure(hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch) -> None:
-    from urllib.error import HTTPError, URLError
+def test_writer_request_preserves_refusal_status_and_network_failure(
+    hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch
+) -> None:
     from unittest.mock import Mock
+    from urllib.error import HTTPError, URLError
 
     from agentibrain.connector import source
 
@@ -645,6 +651,8 @@ def test_writer_request_preserves_refusal_status_and_network_failure(hosted: Cal
     monkeypatch.setattr(source, "urlopen", opened)
     brain = Brain(hosted())
     assert brain.request("POST", "/marker", body={}) is None
-    assert brain.request("POST", "/marker", body={}, surface_http_errors=True) == {"__http_status__": 403}
+    assert brain.request("POST", "/marker", body={}, surface_http_errors=True) == {
+        "__http_status__": 403
+    }
     opened.side_effect = URLError("unavailable")
     assert brain.request("POST", "/marker", body={}) is None
