@@ -22,7 +22,7 @@ One Python process on FastMCP 4 serves streamable HTTP on `/mcp`, port 8080. It 
 
 The server names itself `agentibrain`, with the version of the installed `agentibrain` package and instructions that tell an agent when to ask the brain. A second tool, resource or prompt of one name is an error at start, the detail of an unexpected error stays in the server's log, and lists come in pages of 50. Every tool, resource and prompt carries the tag `brain`.
 
-Callers have no identity of their own. Whoever holds the inbound key is the same client, without scopes, and sees every tool. What a caller may see is decided before this server: by the shared agentihooks server, which offers the brain only to homes that name it, or by a gateway.
+Callers have no identity of their own. Whoever holds the inbound key is the same client, without scopes, and sees every tool. What a caller may see is decided before this server: by the shared agentihooks server, which offers the brain only to homes that name it, or by a gateway such as LiteLLM, which signs in with the same key.
 
 ## Auth
 
@@ -114,7 +114,7 @@ Built from `services/mcp/Dockerfile` by the kernel `docker-build` workflow on ev
 | `MCP_AUTH_MODE`, `MCP_PROXY_API_KEY` | see [Auth](#auth) |
 | `MCP_PROXY_PORT`, `MCP_PROXY_STATELESS` | port, 8080, when `--port` is not given; `false` keeps a session for each client, `true` by default |
 
-A request holds at most 16 MiB; a larger document goes to `brain_ingest` in parts. An argument a tool does not know is an error.
+A request holds at most 16 MiB; a larger document goes to `brain_ingest` in parts, and the tool splits long text itself. An argument a tool does not know is an error.
 
 ## Rollout and rollback
 
