@@ -590,7 +590,12 @@ def test_public_settings_do_not_reopen_a_refused_brain_file(
     opened = Mock(side_effect=AssertionError("a refused session must not read the file"))
     monkeypatch.setattr(hooks_env, "_parse_brain_env", opened)
     settings = Brain(
-        hosted(AGENTIHOOKS_BRAIN_BOUND="true", BRAIN_URL="", BRAIN_HTTP_TOKEN="")
+        hosted(
+            AGENTIHOOKS_SWARM_BRAIN='{"status": "refused"}',
+            BRAIN_URL="",
+            BRAIN_HTTP_TOKEN="",
+            BRAIN_SOURCE_TYPE="none",
+        )
     ).settings()
     assert settings["BRAIN_ENABLED"] is False
     opened.assert_not_called()
