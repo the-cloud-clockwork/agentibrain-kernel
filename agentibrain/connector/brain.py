@@ -102,6 +102,13 @@ class Brain:
     def __init__(self, host: Host) -> None:
         self._host = host
 
+    def settings(self) -> dict[str, str | bool | int | float]:
+        current = self._settings()
+        return {**current.client, "BRAIN_URL": _place(current.url)}
+
+    def reload_settings(self, force: bool = False) -> dict[str, str | bool | int | float]:
+        return {**self.settings(), "reloaded": True}
+
     def _settings(self) -> Settings:
         return configured.read(self._host.environment())
 

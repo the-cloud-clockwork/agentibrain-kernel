@@ -31,6 +31,7 @@ class Settings:
     mcp_url: str
     mcp_key: str
     kept: Path
+    client: Mapping[str, str | bool | int | float]
 
 
 def _on(value: str) -> bool:
@@ -69,4 +70,16 @@ def read(env: Mapping[str, str]) -> Settings:
         mcp_url=env.get("BRAIN_MCP_URL", "").strip(),
         mcp_key=env.get("MCP_PROXY_API_KEY", ""),
         kept=home / "brain" / "connector",
+        client={
+            "BRAIN_ENABLED": _on(enabled),
+            "BRAIN_SOURCE_TYPE": value("BRAIN_SOURCE_TYPE"),
+            "BRAIN_SOURCE_PATH": env.get("BRAIN_SOURCE_PATH") or str(home / "brain-feed"),
+            "BRAIN_CHANNEL": value("BRAIN_CHANNEL"),
+            "BRAIN_WRITER_ENABLED": _on(env.get("BRAIN_WRITER_ENABLED") or str(bool(url))),
+            "BRAIN_WRITER_OUTBOX": env.get("BRAIN_WRITER_OUTBOX") or str(home / "brain-outbox"),
+            "BRAIN_WRITER_MAX_MARKERS": int(value("BRAIN_WRITER_MAX_MARKERS")),
+            "BRAIN_HTTP_TIMEOUT": min(float(value("BRAIN_HTTP_TIMEOUT")), LONGEST_REQUEST_S),
+            "BRAIN_PAYLOAD_MAX_BYTES": int(value("BRAIN_PAYLOAD_MAX_BYTES")),
+            "BRAIN_HOT_ARCS_TOP_N": int(value("BRAIN_HOT_ARCS_TOP_N")),
+        },
     )

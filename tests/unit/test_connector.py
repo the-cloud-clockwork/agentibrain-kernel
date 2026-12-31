@@ -566,6 +566,8 @@ def test_public_settings_preserve_client_defaults_and_environment(
     assert settings["BRAIN_HTTP_TIMEOUT"] == 3.0
     assert settings["BRAIN_ENABLED"] is True
     assert settings["BRAIN_WRITER_ENABLED"] is True
+    assert "BRAIN_HTTP_TOKEN" not in settings
+    assert "bearer-of-the-test" not in json.dumps(settings)
 
 
 @pytest.mark.feature("connector-public-settings")
