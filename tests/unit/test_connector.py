@@ -553,3 +553,52 @@ def test_a_disabled_brain_tells_nothing_and_says_why(api: Api, hosted: Callable[
     brain = Brain(hosted(BRAIN_ENABLED="false"))
     assert brain.start(Event()) == [] and brain.prompt(Event()) == []
     assert "BRAIN_ENABLED is false" in brain.status(Event())["faults"][0]
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_public_settings_preserve_client_defaults_and_environment(
+    hosted: Callable[..., Host],
+) -> None:
+    brain = Brain(hosted(BRAIN_CHANNEL="project", BRAIN_WRITER_MAX_MARKERS="9"))
+    settings = brain.settings()
+    assert settings["BRAIN_CHANNEL"] == "project"
+    assert settings["BRAIN_WRITER_MAX_MARKERS"] == 9
+    assert settings["BRAIN_HTTP_TIMEOUT"] == 3.0
+    assert settings["BRAIN_ENABLED"] is True
+    assert settings["BRAIN_WRITER_ENABLED"] is True
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_public_reload_reads_changed_client_settings(hosted: Callable[..., Host]) -> None:
+    host = hosted(BRAIN_CHANNEL="before")
+    brain = Brain(host)
+    assert brain.settings()["BRAIN_CHANNEL"] == "before"
+    host.env["BRAIN_CHANNEL"] = "after"
+    reloaded = brain.reload_settings(force=True)
+    assert reloaded["reloaded"] is True
+    assert brain.settings()["BRAIN_CHANNEL"] == "after"
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_public_settings_do_not_reopen_a_refused_brain_file(
+    hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import Mock
+
+    from agentibrain import hooks_env
+
+    opened = Mock(side_effect=AssertionError("a refused session must not read the file"))
+    monkeypatch.setattr(hooks_env, "_parse_brain_env", opened)
+    settings = Brain(
+        hosted(AGENTIHOOKS_BRAIN_BOUND="true", BRAIN_URL="", BRAIN_HTTP_TOKEN="")
+    ).settings()
+    assert settings["BRAIN_ENABLED"] is False
+    opened.assert_not_called()
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_both_connector_names_select_the_same_factory() -> None:
+    from importlib.metadata import entry_points
+
+    points = {point.name: point.value for point in entry_points(group="agentihooks.connectors")}
+    assert points["agentibrain"] == points["brain"] == "agentibrain.connector.entry:brain"
