@@ -609,3 +609,42 @@ def test_both_connector_names_select_the_same_factory() -> None:
 
     points = {point.name: point.value for point in entry_points(group="agentihooks.connectors")}
     assert points["agentibrain"] == points["brain"] == "agentibrain.connector.entry:brain"
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_writer_request_keeps_authentication_in_connector(hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import MagicMock
+
+    from agentibrain.connector import source
+
+    opened = MagicMock()
+    opened.return_value.__enter__.return_value.read.return_value = b'{"accepted": true}'
+    monkeypatch.setattr(source, "urlopen", opened)
+    brain = Brain(hosted())
+    settings = brain.settings()
+    assert settings["BRAIN_HTTP_TOKEN_ENV"] == "BRAIN_HTTP_TOKEN"
+    assert settings["BRAIN_HTTP_TOKEN_SET"] is True
+    assert "BRAIN_HTTP_TOKEN" not in settings
+    answer = brain.request("POST", "/marker", body={"kind": "lesson"}, extra_headers={"Idempotency-Key": "one"})
+    assert answer == {"accepted": True}
+    request = opened.call_args.args[0]
+    assert request.method == "POST"
+    assert request.headers["Authorization"] == "Bearer bearer-of-the-test"
+    assert request.headers["Idempotency-key"] == "one"
+    assert json.loads(request.data) == {"kind": "lesson"}
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_writer_request_preserves_refusal_status_and_network_failure(hosted: Callable[..., Host], monkeypatch: pytest.MonkeyPatch) -> None:
+    from urllib.error import HTTPError, URLError
+    from unittest.mock import Mock
+
+    from agentibrain.connector import source
+
+    opened = Mock(side_effect=HTTPError("http://test.invalid/marker", 403, "refused", None, None))
+    monkeypatch.setattr(source, "urlopen", opened)
+    brain = Brain(hosted())
+    assert brain.request("POST", "/marker", body={}) is None
+    assert brain.request("POST", "/marker", body={}, surface_http_errors=True) == {"__http_status__": 403}
+    opened.side_effect = URLError("unavailable")
+    assert brain.request("POST", "/marker", body={}) is None

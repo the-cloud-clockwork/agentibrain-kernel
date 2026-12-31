@@ -10,6 +10,8 @@
         "tests/unit/test_connector.py::test_public_reload_reads_changed_client_settings",
         "tests/unit/test_connector.py::test_public_settings_do_not_reopen_a_refused_brain_file",
         "tests/unit/test_connector.py::test_both_connector_names_select_the_same_factory"
+        ,"tests/unit/test_connector.py::test_writer_request_keeps_authentication_in_connector"
+        ,"tests/unit/test_connector.py::test_writer_request_preserves_refusal_status_and_network_failure"
       ]
     },
     {
