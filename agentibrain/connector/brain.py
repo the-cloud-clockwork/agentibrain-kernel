@@ -128,6 +128,7 @@ class Brain:
         extra_headers: Mapping[str, str] | None = None,
         surface_http_errors: bool = False,
     ) -> dict[str, Any] | None:
+        logger = getattr(self._host, "log", None)
         return source.request(
             self._settings(),
             method,
@@ -136,6 +137,7 @@ class Brain:
             body=body,
             extra_headers=extra_headers,
             surface_http_errors=surface_http_errors,
+            log=logger if callable(logger) else None,
         )
 
     def _settings(self) -> Settings:

@@ -676,10 +676,22 @@ def test_writer_request_preserves_refusal_status_and_network_failure(
 
     opened = Mock(side_effect=HTTPError("http://test.invalid/marker", 403, "refused", None, None))
     monkeypatch.setattr(source, "urlopen", opened)
-    brain = Brain(hosted())
+    own = hosted()
+    logged = Mock()
+    monkeypatch.setattr(own, "log", logged, raising=False)
+    brain = Brain(own)
     assert brain.request("POST", "/marker", body={}) is None
     assert brain.request("POST", "/marker", body={}, surface_http_errors=True) == {
         "__http_status__": 403
     }
-    opened.side_effect = URLError("unavailable")
+    opened.side_effect = URLError("unavailable bearer-of-the-test")
     assert brain.request("POST", "/marker", body={}) is None
+    logged.assert_any_call(
+        "brain_http: url error",
+        {
+            "method": "POST",
+            "url": own.env["BRAIN_URL"] + "/marker",
+            "error": "unavailable [redacted]",
+        },
+    )
+    assert "bearer-of-the-test" not in repr(logged.call_args_list)

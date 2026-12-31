@@ -25,6 +25,11 @@ class AgentiHooks:
     def cadence(self, every: int | None, chars: int) -> Cadence:
         return Cadence(every=every, on_compact=False, max_chars=chars)
 
+    def log(self, event: str, fields: dict[str, Any]) -> None:
+        from hooks.common import log
+
+        log(event, fields)
+
     def environment(self) -> Mapping[str, str]:
         """The environment after agentihooks read its settings files again, if one changed."""
         getattr(config, "reload_environment", config.reload_brain_env)()

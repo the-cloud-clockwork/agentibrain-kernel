@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
@@ -52,6 +52,7 @@ def request(
     body: Mapping[str, Any] | None = None,
     extra_headers: Mapping[str, str] | None = None,
     surface_http_errors: bool = False,
+    log: Callable[[str, dict[str, Any]], None] | None = None,
 ) -> dict[str, Any] | None:
     if not settings.url or urlsplit(path).scheme or urlsplit(path).netloc:
         return None
@@ -73,15 +74,32 @@ def request(
         method=method.upper(),
         headers=headers,
     )
+    parts = urlsplit(settings.url)
+    address = f"{parts.scheme}://{parts.netloc.rpartition('@')[2]}{parts.path.rstrip('/')}/{path.lstrip('/')}"
+
+    def report(event: str, fields: dict[str, Any]) -> None:
+        if log is not None:
+            log(event, {"method": method.upper(), "url": address, **fields})
+
     try:
         with urlopen(asked, timeout=settings.timeout) as reply:
             raw = reply.read()
         found = json.loads(raw.decode("utf-8")) if raw else {}
         return found if isinstance(found, dict) else None
     except HTTPError as exc:
+        report("brain_http: http error", {"status": exc.code})
         return {"__http_status__": exc.code} if surface_http_errors else None
-    except (OSError, ValueError):
-        return None
+    except URLError as exc:
+        reason = str(exc.reason).replace(settings.url, address)
+        for secret in (settings.token, settings.mcp_key):
+            if secret:
+                reason = reason.replace(secret, "[redacted]")
+        report("brain_http: url error", {"error": reason})
+    except (OSError, ValueError) as exc:
+        report("brain_http: decode error", {"error": type(exc).__name__})
+    except Exception as exc:
+        report("brain_http: unexpected error", {"error": type(exc).__name__})
+    return None
 
 
 def _file(settings: Settings, name: str) -> Path:
