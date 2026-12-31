@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from agentibrain.connector.settings import Settings
@@ -41,6 +41,47 @@ def get(settings: Settings, path: str, params: Mapping[str, Any] | None = None) 
     if not isinstance(found, dict):
         raise Unavailable(f"{path} answered something else than an object")
     return found
+
+
+def request(
+    settings: Settings,
+    method: str,
+    path: str,
+    *,
+    params: Mapping[str, Any] | None = None,
+    body: Mapping[str, Any] | None = None,
+    extra_headers: Mapping[str, str] | None = None,
+    surface_http_errors: bool = False,
+) -> dict[str, Any] | None:
+    if not settings.url or urlsplit(path).scheme or urlsplit(path).netloc:
+        return None
+    query = f"?{urlencode(params)}" if params else ""
+    headers = {"Accept": "application/json"}
+    if extra_headers:
+        headers.update(
+            {key: value for key, value in extra_headers.items() if key.lower() != "authorization"}
+        )
+    if settings.token:
+        headers["Authorization"] = f"Bearer {settings.token}"
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers.setdefault("Content-Type", "application/json")
+    asked = Request(
+        f"{settings.url}/{path.lstrip('/')}{query}",
+        data=data,
+        method=method.upper(),
+        headers=headers,
+    )
+    try:
+        with urlopen(asked, timeout=settings.timeout) as reply:
+            raw = reply.read()
+        found = json.loads(raw.decode("utf-8")) if raw else {}
+        return found if isinstance(found, dict) else None
+    except HTTPError as exc:
+        return {"__http_status__": exc.code} if surface_http_errors else None
+    except (OSError, ValueError):
+        return None
 
 
 def _file(settings: Settings, name: str) -> Path:

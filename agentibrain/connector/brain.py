@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Any, Protocol, TypeVar
 from urllib.parse import urlsplit
 
-from agentibrain.connector import feed, project, recall
+from agentibrain.connector import feed, project, recall, source
 from agentibrain.connector import settings as configured
 from agentibrain.connector.feed import Entry
 from agentibrain.connector.project import Memory, Project
@@ -104,10 +104,34 @@ class Brain:
 
     def settings(self) -> dict[str, str | bool | int | float]:
         current = self._settings()
-        return {**current.client, "BRAIN_URL": _place(current.url)}
+        return {
+            **current.client,
+            "BRAIN_URL": _place(current.url),
+            "BRAIN_MCP_URL": _place(current.mcp_url),
+        }
 
     def reload_settings(self, force: bool = False) -> dict[str, str | bool | int | float]:
         return {**self.settings(), "reloaded": True}
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        body: Mapping[str, Any] | None = None,
+        extra_headers: Mapping[str, str] | None = None,
+        surface_http_errors: bool = False,
+    ) -> dict[str, Any] | None:
+        return source.request(
+            self._settings(),
+            method,
+            path,
+            params=params,
+            body=body,
+            extra_headers=extra_headers,
+            surface_http_errors=surface_http_errors,
+        )
 
     def _settings(self) -> Settings:
         return configured.read(self._host.environment())

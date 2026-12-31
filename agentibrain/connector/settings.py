@@ -72,6 +72,17 @@ def read(env: Mapping[str, str]) -> Settings:
         kept=home / "brain" / "connector",
         client={
             "BRAIN_ENABLED": _on(enabled),
+            "BRAIN_HTTP_TOKEN_ENV": "BRAIN_HTTP_TOKEN"
+            if env.get("BRAIN_HTTP_TOKEN") or not env.get("KB_ROUTER_TOKEN")
+            else "KB_ROUTER_TOKEN",
+            "BRAIN_HTTP_TOKEN_SET": bool(env.get("BRAIN_HTTP_TOKEN") or env.get("KB_ROUTER_TOKEN")),
+            "BRAIN_REFRESH_TOOL_CALLS": int(env.get("BRAIN_REFRESH_TOOL_CALLS") or 0),
+            "BRAIN_PROJECT_SCOPE": "off"
+            if env.get("BRAIN_PROJECT_SCOPE", "").strip().lower() == "off"
+            else "strict",
+            "BRAIN_PROJECT_MEMORY_STALE_SECONDS": float(
+                env.get("BRAIN_PROJECT_MEMORY_STALE_SECONDS") or 86_400
+            ),
             "BRAIN_SOURCE_TYPE": value("BRAIN_SOURCE_TYPE"),
             "BRAIN_SOURCE_PATH": env.get("BRAIN_SOURCE_PATH") or str(home / "brain-feed"),
             "BRAIN_CHANNEL": value("BRAIN_CHANNEL"),
