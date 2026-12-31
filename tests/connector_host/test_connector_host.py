@@ -229,3 +229,21 @@ def test_a_plain_home_gets_brain_context_from_the_overlay(
     host.compact(caller)
     assert "brain" not in host.due(caller)
     assert host.ask(caller, contract.START, ["brain"]).texts == first.texts
+
+
+@pytest.mark.feature("connector-public-settings")
+def test_settings_refresh_does_not_reenter_the_connector(monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+    from unittest.mock import Mock
+
+    from hooks import config
+
+    from agentibrain.connector.entry import AgentiHooks
+
+    refreshed = Mock()
+    recursive = Mock(side_effect=AssertionError("connector settings must not reload themselves"))
+    monkeypatch.setattr(config, "reload_environment", refreshed, raising=False)
+    monkeypatch.setattr(config, "reload_brain_env", recursive)
+    assert AgentiHooks().environment() is os.environ
+    refreshed.assert_called_once_with()
+    recursive.assert_not_called()

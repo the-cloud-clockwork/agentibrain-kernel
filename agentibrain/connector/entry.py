@@ -6,7 +6,7 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
-from hooks.config import reload_brain_env
+from hooks import config
 from hooks.connectors.contract import Block, Cadence
 from hooks.context.project_identity import resolve_project
 from scripts.gates.brain import task_row
@@ -27,7 +27,7 @@ class AgentiHooks:
 
     def environment(self) -> Mapping[str, str]:
         """The environment after agentihooks read its settings files again, if one changed."""
-        reload_brain_env()
+        getattr(config, "reload_environment", config.reload_brain_env)()
         return os.environ
 
     def project(self, cwd: str) -> Project | None:
