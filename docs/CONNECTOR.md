@@ -64,7 +64,7 @@ The connector reads the environment, and below it the brain's own file, `~/.agen
 | `BRAIN_PROJECT_MEMORY_STALE_SECONDS` | `86400` | How long a kept answer may stand in |
 | `BRAIN_MCP_URL`, `MCP_PROXY_API_KEY` | — | The brain's [MCP server](MCP.md) and its key |
 
-With `BRAIN_MCP_URL` in the environment of the shared agentihooks MCP daemon, that server offers the brain's tools under the connector's name to the homes that name it: `kb_search` is `brain_kb_search` there, the feed is `brain://brain/feed`, and arcs use `brain://brain/arc/{cluster_id}`. The overlay enables the connector and registers no direct server. Configure the deployed gateway address and `MCP_PROXY_API_KEY` in the daemon environment before starting brain sessions; see [rollout](MCP.md#rollout-and-rollback).
+With `BRAIN_MCP_URL` in the environment of the shared agentihooks MCP daemon, that server offers the brain's tools under the connector's name to the homes that name it: `kb_search` is `brain_kb_search` there, the feed is `brain://brain/feed`, and arcs use `brain://brain/arc/{cluster_id}`. The overlay enables the connector and registers no direct server. Configure the address of the deployed service and `MCP_PROXY_API_KEY` in the daemon environment before starting brain sessions; see [rollout](MCP.md#rollout-and-rollback).
 
 ## What it does not do
 
