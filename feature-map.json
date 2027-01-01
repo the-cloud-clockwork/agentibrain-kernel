@@ -287,7 +287,7 @@
     },
     {
       "id": "brain-jobs-tolerations",
-      "origin": "task",
+      "origin": "operator",
       "ledger_item": "ledger:rig-grade-swarm/tasks/t-brain-vault-reaches-slave-001",
       "behaviour": "The brain ops chart puts the tolerations an operator sets on the pods of both tick CronJobs, and renders none by default.",
       "seam": "tolerations value of helm/brain-ops",
