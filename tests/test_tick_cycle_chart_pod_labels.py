@@ -5,6 +5,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 CHART = Path(__file__).resolve().parents[1] / "helm" / "brain-ops"
@@ -38,6 +39,7 @@ def test_no_pod_labels_render_no_pod_metadata():
         assert "metadata" not in template, name
 
 
+@pytest.mark.feature("brain-jobs-tolerations")
 def test_tolerations_render_on_every_cronjob_pod() -> None:
     templates = _pod_templates("--set-json", f"tolerations={json.dumps(TOLERATIONS)}")
     assert set(templates) == {"brain-brain-ops", "brain-brain-ops-tick-drain"}
@@ -45,6 +47,7 @@ def test_tolerations_render_on_every_cronjob_pod() -> None:
         assert template["spec"]["tolerations"] == TOLERATIONS, name
 
 
+@pytest.mark.feature("brain-jobs-tolerations")
 def test_no_tolerations_render_no_field() -> None:
     for name, template in _pod_templates().items():
         assert "tolerations" not in template["spec"], name
