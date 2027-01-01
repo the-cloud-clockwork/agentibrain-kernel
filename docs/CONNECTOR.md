@@ -10,10 +10,10 @@ The kernel ships a [context connector](https://github.com/The-Cloud-Clockwork/ag
 
 ## Turning it on
 
-You need Python 3.12 or newer and agentihooks 2.17.1592 or newer in the same environment as the kernel. Until these packages reach the package index, install from git:
+You need Python 3.12 or newer and agentihooks 2.17.1603 or newer in the same environment as the kernel. Until these packages reach the package index, install from git:
 
 ```bash
-pip install 'agentihooks @ git+https://github.com/The-Cloud-Clockwork/agentihooks@v2.17.1592' \
+pip install 'agentihooks @ git+https://github.com/The-Cloud-Clockwork/agentihooks@v2.17.1603' \
   'agentibrain[agentihooks] @ git+https://github.com/The-Cloud-Clockwork/agentibrain-kernel@dev'
 ```
 
