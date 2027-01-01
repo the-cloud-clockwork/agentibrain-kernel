@@ -284,6 +284,17 @@
         "tests/connector_host/test_brain_mcp_server.py::test_the_shared_server_lists_reads_and_calls_the_running_brain",
         "tests/connector_host/test_brain_mcp_server.py::test_the_shared_server_gets_nothing_with_a_wrong_key"
       ]
+    },
+    {
+      "id": "brain-jobs-tolerations",
+      "origin": "operator",
+      "ledger_item": "ledger:rig-grade-swarm/tasks/t-brain-vault-reaches-slave-001",
+      "behaviour": "The brain ops chart puts the tolerations an operator sets on the pods of both tick CronJobs, and renders none by default.",
+      "seam": "tolerations value of helm/brain-ops",
+      "tests": [
+        "tests/test_tick_cycle_chart_pod_labels.py::test_tolerations_render_on_every_cronjob_pod",
+        "tests/test_tick_cycle_chart_pod_labels.py::test_no_tolerations_render_no_field"
+      ]
     }
   ]
 }

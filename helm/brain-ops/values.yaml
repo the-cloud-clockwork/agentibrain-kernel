@@ -149,6 +149,9 @@ imagePullSecrets: []
 # Labels on the pods of both tick CronJobs, for NetworkPolicy selectors.
 podLabels: {}
 
+# Tolerations of the pods of both tick CronJobs.
+tolerations: []
+
 # Amygdala continuous consumer (Deployment). Reads Redis stream for emergency signals.
 amygdala:
   enabled: true
