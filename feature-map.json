@@ -173,6 +173,8 @@
       "seam": "the overlay to the agentihooks renderer",
       "tests": [
         "tests/connector_host/test_connector_host.py::test_a_home_with_the_overlay_passes_the_doctrine_check_and_reads_every_section",
+        "tests/unit/test_brain_kernel_entry.py::test_the_overlay_names_its_contract_as_one_kernel_entry",
+        "tests/unit/test_brain_kernel_entry.py::test_a_compiled_chain_holds_the_contract_once_in_the_kernel_and_not_in_the_role",
         "tests/unit/test_brain_overlay.py::test_the_contract_is_short_and_one_section",
         "tests/unit/test_brain_overlay.py::test_the_contract_names_every_section_and_each_can_be_read",
         "tests/unit/test_brain_overlay.py::test_the_contract_names_the_front_door_skill",

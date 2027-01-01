@@ -174,6 +174,10 @@ def test_a_home_with_the_overlay_passes_the_doctrine_check_and_reads_every_secti
         folder.mkdir(parents=True)
     (reader / "profile.yml").write_text(READER)
     (reader / "CLAUDE.md").write_text("# Reader\n")
+    (tmp_path / "bundle" / "doctrine.yaml").write_text(
+        "version: 1\ndocuments:\n  ci: {path: CI-MANIFESTO.md}\n"
+    )
+    (tmp_path / "bundle" / "CI-MANIFESTO.md").write_text("# A bundle's own CI Manifesto\n")
     linked = {"linked_profiles": [{"name": "brain", "path": str(OVERLAY)}]}
     (tmp_path / "hooks" / "state.json").write_text(json.dumps(linked))
     _agentihooks(tmp_path, "profile", "render", "reader")
