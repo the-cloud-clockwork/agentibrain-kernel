@@ -8,6 +8,43 @@ nav_order: 2
 
 The kernel ships an MCP server — `agentibrain-mcp` — that exposes brain + KB retrieval tools to agents. It lives in `services/mcp/` and is the canonical retrieval surface. Agents do not query Postgres, Obsidian, or the inference-gateway directly; they call these tools.
 
+One Python process on FastMCP 4 serves streamable HTTP on `/mcp`, port 8080. It is the second reference server for the [FastMCP manifesto of agentihooks](https://github.com/The-Cloud-Clockwork/agentihooks/blob/dev/profiles/package/manifestos/FASTMCP-MANIFESTO.md), after the shared agentihooks server, and passes the same lint in CI.
+
+| File in `services/mcp/` | Holds |
+|---|---|
+| `app/server.py` | `build_server`, which composes the server; `mcp`, the server `fastmcp inspect` reads; `main`, which runs it |
+| `app/auth.py` | The inbound key and its check on each request |
+| `app/tools/` | The ten tools |
+| `app/content.py` | The resources and the `recall` prompt |
+| `__main__.py` | `python -m services.mcp --transport http --port 8080`, the entry point of the image |
+
+## Identity
+
+The server names itself `agentibrain`, with the version of the installed `agentibrain` package and instructions that tell an agent when to ask the brain. A second tool, resource or prompt of one name is an error at start, the detail of an unexpected error stays in the server's log, and lists come in pages of 50. Every tool, resource and prompt carries the tag `brain`.
+
+Callers have no identity of their own. Whoever holds the inbound key is the same client, without scopes, and sees every tool. What a caller may see is decided before this server: by the shared agentihooks server, which offers the brain only to homes that name it, or by a gateway such as LiteLLM, which signs in with the same key.
+
+## Auth
+
+Two keys, one for each direction:
+
+1. The caller proves itself to the server with the inbound key.
+2. The tools prove themselves to brain-api, embeddings and the inference gateway with the server's own tokens. No header of a caller is passed on.
+
+`MCP_AUTH_MODE` decides whether the inbound key is needed, and `MCP_PROXY_API_KEY` which one it is:
+
+| `MCP_AUTH_MODE` | `MCP_PROXY_API_KEY` | A caller sends |
+|---|---|---|
+| `required` | set | `X-API-Key` with that key; an `Authorization` header counts for nothing |
+| `required` | not in the environment | `Authorization: Bearer` with the value of `KB_ROUTER_TOKEN`; `X-API-Key` is not read |
+| `required` | in the environment but empty | Nothing helps: the server refuses to start |
+| `local` | set | `X-API-Key` with that key |
+| `local` | empty or not in the environment | Nothing: every caller is answered |
+
+`required` holds when the variable is not set, and the chart sets it. Compose sets `local` with an empty key and publishes the port on the loopback address only. With `required` and neither key, and with any other word as the mode, the server refuses to start. `/ping` returns `pong` and needs no key in any mode.
+
+In the second row the inbound key is the token the server itself sends to brain-api, so a caller could use it there too. Set `MCP_PROXY_API_KEY` to keep the two apart. The proxy mount below needs it.
+
 ## Tools
 
 | Tool | Purpose |
@@ -23,19 +60,38 @@ The kernel ships an MCP server — `agentibrain-mcp` — that exposes brain + KB
 | `brain_ingest` | Write text to the vault inbox. |
 | `brain_tick` | Force a tick so new content becomes retrievable. |
 
-Tool source: `services/mcp/app/tools/`. `brain_ingest` and `brain_tick` write; every other tool carries the read only hint.
+Tool source: `services/mcp/app/tools/`. `brain_ingest` and `brain_tick` write; every other tool carries the read only hint. `kb_search` and `brain_feed` ask the client to load them at once, the others may wait until a search finds them.
 
 ## Resources and prompt
 
-| Address | Content |
-|---|---|
-| `brain://feed` | The live feed, as `brain_feed` answers it |
-| `brain://arc/{cluster_id}` | The preview of one arc, as `brain_get_arc` answers it |
-| `brain://vault/{path}` | The text of one vault file, cut at 100,000 bytes with a note when it was longer |
+| Address | Type | Content |
+|---|---|---|
+| `brain://feed` | `application/json` | The live feed, as `brain_feed` answers it |
+| `brain://arc/{cluster_id}` | `application/json` | The preview of one arc, as `brain_get_arc` answers it |
+| `brain://vault/{path*}` | `text/markdown` | The text of one vault file, its path of any depth, cut at 100,000 bytes with a note when it was longer |
 
 A read that brain-api refuses is an error that names the next step. A path that leaves the vault is refused before brain-api is asked. The prompt `recall` takes a `query` and an optional `project` and tells an agent how to search, open and report what the brain holds.
 
 `kb_dispatch` and `kb_converse` are Phase 2 — they need bundle + theme assembler packages that currently live in the upstream `artifact-store` MCP.
+
+## Proxy mount
+
+Sessions reach the brain through the shared agentihooks daemon. The brain overlay enables the [`brain` connector](CONNECTOR.md) and registers no MCP server of its own; the connector hands the daemon the address of this server, and the daemon mounts it under the name `brain`:
+
+| Here | Through the daemon |
+|---|---|
+| `kb_search` | `brain_kb_search` |
+| `brain_feed` | `brain_brain_feed` |
+| `brain://feed` | `brain://brain/feed` |
+| `brain://arc/{cluster_id}` | `brain://brain/arc/{cluster_id}` |
+| `recall` | `brain_recall` |
+
+The daemon's environment needs two settings, and the portable overlay supplies neither:
+
+- `BRAIN_MCP_URL`: the deployed service, its cluster address for a daemon inside the cluster and its gateway route for one outside.
+- `MCP_PROXY_API_KEY`: the inbound key, from the deployment's secret reference. The mount sends it as `X-API-Key` and has no other way to sign in, so the server must run with the same key. With a wrong key the daemon lists no brain tools.
+
+Only a home that names the connector lists, reads or calls the mount. A session bound to a swarm brain gets it only where `BRAIN_MCP_URL` has the bound origin. The [connector reference of agentihooks](https://github.com/The-Cloud-Clockwork/agentihooks/blob/dev/docs/reference/connectors.md#the-brain) tells the cases in which a direct server stays beside it.
 
 ## Image
 
@@ -45,33 +101,24 @@ Built from `services/mcp/Dockerfile` by the kernel `docker-build` workflow on ev
 
 ## Runtime
 
-One Python process on FastMCP 4 serves streamable HTTP on `/mcp`, port 8080. `/ping` returns `pong` and needs no key. `app/server.py` holds `build_server`, which composes the tools, resources and prompt, and `main`, which runs it. It is the second reference server for the FastMCP manifesto of agentihooks, after the shared agentihooks server, and passes the same lint in CI.
-
 `/sse` is gone. A client that still names it moves to `/mcp` with the transport `http`.
-
-Required env vars:
 
 | Var | Purpose |
 |---|---|
 | `BRAIN_API_URL` | agentibrain-brain-api service base URL |
-| `KB_ROUTER_TOKEN` | bearer for brain-api |
+| `KB_ROUTER_TOKEN` | bearer for brain-api, and the inbound key where `MCP_PROXY_API_KEY` is not set, see [Auth](#auth) |
 | `EMBEDDINGS_URL` | agentibrain-embeddings service base URL |
 | `EMBEDDINGS_API_KEY` | bearer for embeddings — same token the kernel-internal services use |
-| `INFERENCE_URL` | inference-gateway endpoint (used by `kb_brief`) |
+| `INFERENCE_URL`, `INFERENCE_API_KEY` | inference-gateway endpoint and its bearer (used by `kb_brief`) |
 | `BRAIN_BRIEF_MODEL` | model name `kb_brief` asks the inference-gateway for |
-| `MCP_PROXY_API_KEY` | the key a caller sends in `X-API-Key`; an `Authorization` header counts for nothing |
-| `MCP_AUTH_MODE` | `required` (image default, set by the chart): refuse to start without `MCP_PROXY_API_KEY`. `local` (set by Compose): the key is optional, and enforced when it is set. Any other word refuses to start |
-| `MCP_PROXY_PORT`, `MCP_PROXY_STATELESS` | port, 8080; `false` keeps a session for each client, `true` by default |
+| `MCP_AUTH_MODE`, `MCP_PROXY_API_KEY` | see [Auth](#auth) |
+| `MCP_PROXY_PORT`, `MCP_PROXY_STATELESS` | port, 8080, when `--port` is not given; `false` keeps a session for each client, `true` by default |
 
-Auth is two-layered:
-1. The server authenticates the caller (LiteLLM gateway) with `MCP_PROXY_API_KEY`.
-2. The tools authenticate themselves to brain-api + embeddings with their own bearer tokens. The inbound key is never sent there.
-
-A request holds at most 16 MiB; a larger document goes to `brain_ingest` in parts. An argument a tool does not know is an error.
+A request holds at most 16 MiB; a larger document goes to `brain_ingest` in parts, and the tool splits long text itself. An argument a tool does not know is an error.
 
 ## Rollout and rollback
 
-The brain overlay enables the [`brain` connector](CONNECTOR.md) and registers no separate MCP server. Sessions reach the brain through the shared agentihooks daemon. Set `BRAIN_MCP_URL` in the daemon's environment to the deployed service, its cluster address for a daemon inside the cluster and its gateway route for one outside, and supply `MCP_PROXY_API_KEY` through the deployment's secret reference. The portable overlay supplies neither a deployment address nor a key. Restart existing sessions after rendering the updated overlay so their server list contains the daemon alone.
+Restart existing sessions after rendering the updated overlay so their server list contains the daemon alone.
 
 Verify the chart's StatefulSet rollout, list the deployed server with `fastmcp list`, and confirm `claude mcp list` shows only agentihooks. Through the daemon, call `brain_kb_search` and read the namespaced arc resource `brain://brain/arc/{cluster_id}`; its upstream template is `brain://arc/{cluster_id}`. Keep the rollout incomplete until these checks succeed against the deployed service.
 
@@ -128,26 +175,19 @@ Pod listens on port 8080. Expose as `ClusterIP` for in-cluster consumers (e.g. L
 ## Wiring Claude Code (laptop)
 
 After `docker compose up -d` from the repo root, the MCP server listens on
-`http://localhost:8104/mcp`. Add it to Claude Code's MCP config — typically
-`~/.claude/.mcp.json` or your project-local `.mcp.json`:
+`http://localhost:8104/mcp`, without a key and for this machine only. Add it to
+Claude Code's MCP config — typically `~/.claude/.mcp.json` or your
+project-local `.mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "agentibrain": {
-      "url": "http://localhost:8104/mcp",
-      "headers": {
-        "X-API-Key": "${MCP_PROXY_API_KEY}"
-      }
+      "type": "http",
+      "url": "http://localhost:8104/mcp"
     }
   }
 }
-```
-
-Get the bearer value from `.env` (generated by `local/bootstrap.sh`):
-
-```bash
-grep ^MCP_PROXY_API_KEY .env
 ```
 
 Restart Claude Code, then verify the tools are wired:
@@ -169,6 +209,7 @@ the chart you deployed in the previous section:
 {
   "mcpServers": {
     "agentibrain": {
+      "type": "http",
       "url": "http://agentibrain-mcp.<your-namespace>.svc:8080/mcp",
       "headers": {
         "X-API-Key": "${MCP_PROXY_API_KEY}"
@@ -178,7 +219,7 @@ the chart you deployed in the previous section:
 }
 ```
 
-The bearer comes from the K8s Secret backing `helm/mcp/values.yaml`'s
+The key comes from the K8s Secret backing `helm/mcp/values.yaml`'s
 `secrets.external.secretName` (default `agentibrain-mcp-secrets`). Inject
 it via `envFrom: secretRef:` on the agent pod, or mount it explicitly.
 
@@ -197,7 +238,7 @@ Reconcile workflow handles the rest. After reconcile, restart `litellm-0` once s
 
 ```bash
 cd services/mcp
-pip install -r requirements.txt
+pip install -r requirements.txt && pip install --no-deps ../..
 BRAIN_API_URL=http://localhost:8102 \
 KB_ROUTER_TOKEN=... \
 EMBEDDINGS_URL=http://localhost:18080 \
