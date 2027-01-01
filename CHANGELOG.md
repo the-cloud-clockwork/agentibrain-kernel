@@ -10,6 +10,8 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Added
 
+- **The brain-ops chart takes `tolerations`.** They go on the pods of both tick CronJobs; the
+  default renders none.
 - **`GET /vault/search` takes a `project`.** Text of any other project is left out before the
   limit applies, entry by entry in a lesson or milestone log that holds several projects. Text
   that names no project stays, and the `brain-feed` digests, which copy every project's text

@@ -9,9 +9,7 @@ import yaml
 
 CHART = Path(__file__).resolve().parents[1] / "helm" / "brain-ops"
 LABELS = {"app.kubernetes.io/instance": "swarm-brain-ops", "team": "brain"}
-TOLERATIONS = [
-    {"key": "reserved", "operator": "Equal", "value": "brain", "effect": "NoSchedule"}
-]
+TOLERATIONS = [{"key": "reserved", "operator": "Equal", "value": "brain", "effect": "NoSchedule"}]
 
 
 def _pod_templates(*args: str) -> dict:
