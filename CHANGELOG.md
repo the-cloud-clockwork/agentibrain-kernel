@@ -29,6 +29,9 @@ Tags are issued by the release workflow, not locally. Cut one by dispatching `.g
 
 ### Changed
 
+- **The brain contract is a kernel entry of the overlay.** A compiled home prints it once in its common
+  start text and no longer in the text of every role. It needs agentihooks 2.17.1603; homes that do
+  not compile are unchanged.
 - **The `brain` connector reads the brain at a start only.** It read the feed again on every
   twentieth tool call. Now a session and a sub agent read it when they start, a start after a
   compaction tells everything again, and `connector_refresh` reads when an agent asks.

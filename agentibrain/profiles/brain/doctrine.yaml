@@ -1,4 +1,6 @@
 version: 1
+kernel:
+  profile/brain/preamble: {path: CLAUDE.md}
 sections:
   profile/brain/preamble:
     digest: >
