@@ -169,7 +169,7 @@
     {
       "id": "overlay-contract",
       "origin": "operator",
-      "behaviour": "The brain overlay loads a contract of at most 800 characters, and every section it names can be read.",
+      "behaviour": "The brain overlay loads a contract of at most 800 characters, every section it names can be read, and no text of the overlay names a reading tool of agentihooks that left its server or the shell command that stood beside them.",
       "seam": "the overlay to the agentihooks renderer",
       "tests": [
         "tests/connector_host/test_connector_host.py::test_a_home_with_the_overlay_passes_the_doctrine_check_and_reads_every_section",
@@ -180,6 +180,7 @@
         "tests/unit/test_brain_overlay.py::test_the_contract_names_the_front_door_skill",
         "tests/unit/test_brain_overlay.py::test_the_sidecar_describes_the_contract_and_every_section",
         "tests/unit/test_brain_overlay.py::test_the_overlay_names_the_brain_connector_and_turns_nothing_else_on",
+        "tests/unit/test_brain_overlay.py::test_no_text_of_the_overlay_names_a_reading_tool_or_command_that_left",
         "tests/unit/test_brain_overlay.py::test_the_sections_state_the_client_defaults"
       ]
     },
