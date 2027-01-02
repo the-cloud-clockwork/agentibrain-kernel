@@ -12,8 +12,8 @@ from agentibrain import cli
 
 BRAIN = cli.PROFILES_ROOT / "brain"
 RETIRED = re.compile(
-    r"(?<![A-Za-z0-9_])(?:doctrine_read|doctrine_lookup|doctrine_index|doctrine_brief|resource_list|resource_read"
-    r"|prompt_get|project_rules_read)(?![A-Za-z0-9_])|agentihooks doctrine (?:read|index|lookup)"
+    r"(?:(?<![A-Za-z0-9])(?:doctrine_read|doctrine_lookup|doctrine_index|doctrine_brief|resource_list|resource_read"
+    r"|prompt_get|project_rules_read)|agentihooks doctrine (?:read|index|lookup))(?![A-Za-z0-9_])"
 )
 CONTRACT = (BRAIN / "CLAUDE.md").read_text(encoding="utf-8")
 NAMED = re.findall(r"`rule/([\w-]+)`", CONTRACT)
@@ -75,13 +75,13 @@ def test_no_text_of_the_overlay_names_a_reading_tool_or_command_that_left(tmp_pa
     """Operator, 2 January 2027: no custom tools, the FastMCP way; a text reads a document at its address."""
     (tmp_path / "rules").mkdir()
     (tmp_path / "rules" / "planted.md").write_text(
-        "Call doctrine_read(id), or run agentihooks doctrine read ID.\n"
+        "Call doctrine_read(id) or mcp__agentihooks__resource_read, or run agentihooks doctrine read ID.\n"
     )
     (tmp_path / "clean.md").write_text(
-        "Read resource doctrine://rule/brain-tools; resource_reader is no tool.\n"
+        "Read resource doctrine://rule/brain-tools; resource_reader and agentihooks doctrine reader are none.\n"
     )
     assert _retired_reads(tmp_path) == {
-        "rules/planted.md": ["doctrine_read", "agentihooks doctrine read"]
+        "rules/planted.md": ["doctrine_read", "resource_read", "agentihooks doctrine read"]
     }
     assert _retired_reads(BRAIN) == {}
 
