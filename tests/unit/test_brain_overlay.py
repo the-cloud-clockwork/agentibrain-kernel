@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 import yaml
@@ -10,6 +11,10 @@ import yaml
 from agentibrain import cli
 
 BRAIN = cli.PROFILES_ROOT / "brain"
+RETIRED = re.compile(
+    r"(?<![A-Za-z0-9_])(?:doctrine_read|doctrine_lookup|doctrine_index|doctrine_brief|resource_list|resource_read"
+    r"|prompt_get|project_rules_read)(?![A-Za-z0-9_])|agentihooks doctrine (?:read|index|lookup)"
+)
 CONTRACT = (BRAIN / "CLAUDE.md").read_text(encoding="utf-8")
 NAMED = re.findall(r"`rule/([\w-]+)`", CONTRACT)
 
@@ -52,6 +57,33 @@ def test_the_overlay_names_the_brain_connector_and_turns_nothing_else_on() -> No
     manifest = yaml.safe_load((BRAIN / "profile.yml").read_text(encoding="utf-8"))
     assert manifest.get("connectors") == {"brain": {}}
     assert "disclosure" not in manifest
+
+
+def _retired_reads(root: Path) -> dict[str, list[str]]:
+    found = {
+        str(path.relative_to(root)): RETIRED.findall(
+            path.read_text(encoding="utf-8", errors="replace")
+        )
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+    return {name: hits for name, hits in found.items() if hits}
+
+
+@pytest.mark.feature("overlay-contract")
+def test_no_text_of_the_overlay_names_a_reading_tool_or_command_that_left(tmp_path: Path) -> None:
+    """Operator, 2 January 2027: no custom tools, the FastMCP way; a text reads a document at its address."""
+    (tmp_path / "rules").mkdir()
+    (tmp_path / "rules" / "planted.md").write_text(
+        "Call doctrine_read(id), or run agentihooks doctrine read ID.\n"
+    )
+    (tmp_path / "clean.md").write_text(
+        "Read resource doctrine://rule/brain-tools; resource_reader is no tool.\n"
+    )
+    assert _retired_reads(tmp_path) == {
+        "rules/planted.md": ["doctrine_read", "agentihooks doctrine read"]
+    }
+    assert _retired_reads(BRAIN) == {}
 
 
 @pytest.mark.feature("overlay-contract")
